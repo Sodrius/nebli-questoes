@@ -1,0 +1,60 @@
+{
+ "geradoEm": "2026-12-26",
+ "nomesUC": {
+  "uc03": "Exemplo"
+ },
+ "temProvas": 2,
+ "aulas": [
+  {
+   "chave": "uc03-pt01",
+   "uc": "UC03",
+   "disciplina": "Patologia",
+   "n": 1,
+   "titulo": "Aula de exemplo: edema",
+   "sintese": "Deduzir a causa do edema pelas forças que movem líquido entre vaso e tecido.",
+   "recorte": "",
+   "tag": "NEBLI::exemplo",
+   "padrao": 2,
+   "artigos": [],
+   "questoes": [
+    {
+     "id": "exemplo-edema",
+     "numero": 1,
+     "resumo": "Edema por queda da pressão oncótica.",
+     "figuras": [],
+     "bonus": [],
+     "checagem": [],
+     "caso": "Caso inventado para demonstração. Mulher de 40 anos percebe inchaço nas pernas há três semanas. A urina está espumosa e a albumina do sangue está baixa.",
+     "itens": [
+      {
+       "figuras": [],
+       "figurasResposta": [],
+       "letra": "a",
+       "pergunta": "Explique como a albumina baixa leva ao inchaço das pernas.",
+       "modelo": "A albumina é a principal responsável pela **pressão oncótica** do plasma. Quando ela cai, menos líquido é retido no vaso e mais líquido passa para o interstício, onde se acumula.",
+       "comentario": "A troca de líquido no capilar depende do equilíbrio entre a pressão hidrostática, que empurra para fora, e a **pressão oncótica**, que segura dentro. Com pouca albumina, o segundo termo diminui e a saída supera o que os linfáticos conseguem drenar.",
+       "par": "",
+       "pecas": [
+        {
+         "pontos": 50,
+         "cheio": "Relacionou a albumina à pressão oncótica do plasma.",
+         "meio": "Disse só que a albumina segura líquido.",
+         "tema": "pressão oncótica",
+         "volta": "texto"
+        },
+        {
+         "pontos": 50,
+         "cheio": "Concluiu que o líquido passa para o interstício.",
+         "meio": "Disse só que há inchaço.",
+         "tema": "edema",
+         "volta": "texto"
+        }
+       ],
+       "provas": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

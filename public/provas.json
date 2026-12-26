@@ -1,0 +1,96 @@
+{
+ "geradoEm": "2026-12-26",
+ "casos": {
+  "2026-P1-1": {
+   "titulo": "Caso 1",
+   "blocos": [
+    {
+     "t": "p",
+     "x": "Caso inventado para demonstração. Homem de 60 anos tem falta de ar ao deitar e líquido nos pulmões."
+    }
+   ]
+  }
+ },
+ "questoes": [
+  {
+   "id": "2026-P1-1.1",
+   "ano": 2026,
+   "prova": "P1",
+   "numero": "1.1",
+   "caso": "2026-P1-1",
+   "tag": "PT",
+   "pontos": "0,5",
+   "contexto": [],
+   "enunciado": [
+    {
+     "t": "p",
+     "x": "Explique por que a falha do ventrículo esquerdo causa edema pulmonar."
+    }
+   ],
+   "enunciadoTexto": "Explique por que a falha do ventrículo esquerdo causa edema pulmonar.",
+   "gabarito": [
+    {
+     "t": "p",
+     "x": "O sangue se acumula antes do ventrículo esquerdo, a pressão hidrostática nos capilares pulmonares sobe e o líquido sai do vaso."
+    }
+   ],
+   "gabaritoTexto": "O sangue se acumula antes do ventrículo esquerdo.",
+   "correcao": {
+    "tipo": "soma",
+    "max": 0.5,
+    "linhas": [
+     {
+      "x": "Acúmulo de sangue antes do ventrículo esquerdo.",
+      "v": 0.25
+     },
+     {
+      "x": "Aumento da pressão hidrostática no capilar pulmonar.",
+      "v": 0.25
+     }
+    ],
+    "obs": []
+   },
+   "aula": "uc03-pt01",
+   "disciplina": "Patologia",
+   "explicacao": "",
+   "relacionados": []
+  },
+  {
+   "id": "2026-P1-1.2",
+   "ano": 2026,
+   "prova": "P1",
+   "numero": "1.2",
+   "caso": "2026-P1-1",
+   "tag": "PT",
+   "pontos": "0,5",
+   "contexto": [],
+   "enunciado": [
+    {
+     "t": "p",
+     "x": "Qual força aumentada explica o líquido nos pulmões deste paciente?"
+    }
+   ],
+   "enunciadoTexto": "Qual força aumentada explica o líquido nos pulmões deste paciente?",
+   "gabarito": [],
+   "gabaritoTexto": "",
+   "alternativas": [
+    "Pressão oncótica do plasma",
+    "Pressão hidrostática capilar",
+    "Drenagem linfática"
+   ],
+   "certas": [
+    "b"
+   ],
+   "correcao": {
+    "tipo": "geral",
+    "max": 0.5,
+    "linhas": [],
+    "obs": []
+   },
+   "aula": "uc03-pt01",
+   "disciplina": "Patologia",
+   "explicacao": "",
+   "relacionados": []
+  }
+ ]
+}

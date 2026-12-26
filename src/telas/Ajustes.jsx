@@ -1,0 +1,115 @@
+import { useRef, useState } from 'react';
+import { usar, ir } from '../App.jsx';
+import * as P from '../nucleo/progresso.js';
+import { carregarProvas } from '../dados.js';
+import BotaoDeck from '../componentes/BotaoDeck.jsx';
+
+export default function Ajustes() {
+  const { prog, atualizar, usuario, sair } = usar();
+  const [aviso, setAviso] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardarTudo() {
+    if (!('serviceWorker' in navigator)) { setAviso('Este navegador não guarda páginas para uso sem internet.'); return; }
+    setGuardando(true);
+    try {
+      const provas = await carregarProvas();
+      const base = import.meta.env.BASE_URL;
+      const urls = [base, `${base}banco.json`, `${base}provas.json`,
+        ...new Set([...JSON.stringify(provas).matchAll(/[\w-]+\.webp/g)].map((m) => `${base}provas-img-v2/${m[0]}`))];
+      const reg = await navigator.serviceWorker.ready;
+      reg.active?.postMessage({ tipo: 'guardar-tudo', urls });
+      setAviso(`Guardando ${urls.length} arquivos. Pode fechar: quando acabar, o site abre sem internet.`);
+    } catch (e) {
+      setAviso('Não deu: ' + e.message);
+    }
+    setGuardando(false);
+  }
+  const arq = useRef(null);
+
+  function baixar() {
+    const b = new Blob([P.exportar(prog, usuario)], { type: 'application/json' });
+    const u = URL.createObjectURL(b);
+    const a = document.createElement('a');
+    a.href = u;
+    a.download = `nebli-${(usuario.nome || 'progresso').toLowerCase().replace(/\s+/g, '-')}-${P.hoje()}.json`;
+    a.click();
+    URL.revokeObjectURL(u);
+  }
+
+  function subir(e, juntando) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      try {
+        const vindo = P.importar(String(leitor.result));
+        atualizar((atualProg) => (juntando ? P.juntar(atualProg, vindo) : vindo));
+        setAviso(juntando ? 'Progressos juntados.' : 'Progresso restaurado.');
+      } catch (err) {
+        setAviso('Não deu: ' + err.message);
+      }
+    };
+    leitor.readAsText(f);
+    e.target.value = '';
+  }
+
+  return (
+    <section className="faixa"><div className="dentro estreito"><div className="coluna" style={{ gap: 18 }}>
+      <div>
+        <span className="rotulo">Ajustes</span>
+        <h1 style={{ marginTop: 10, fontSize: 44 }}>Perfil e progresso</h1>
+      </div>
+
+      <section className="cartao">
+        <div className="linha espaco quebra" style={{ gap: 14 }}>
+          <div>
+            <h3 style={{ fontSize: 21 }}>{usuario.nome}</h3>
+            <div style={{ color: 'var(--tinta-3)', fontSize: 13.5, marginTop: 4 }}>
+              {usuario.papel === 'monitor' ? 'monitor' : 'aluno'} ·{' '}
+              {usuario.modo === 'turma' ? `turma ${usuario.turma}` : 'só neste navegador'}
+            </div>
+          </div>
+          <button className="bt fantasma" onClick={() => { sair(); ir('inicio'); }}>Trocar de perfil</button>
+        </div>
+      </section>
+
+      <section className="cartao">
+        <h2 style={{ fontSize: 24 }}>Levar o progresso para outro aparelho</h2>
+        <p style={{ color: 'var(--tinta-3)', marginTop: 8 }}>
+          {usuario.modo === 'turma'
+            ? 'Na turma, o progresso vai para o servidor e segue você em qualquer aparelho. O arquivo abaixo serve como cópia de segurança.'
+            : 'Fora da turma, tudo fica guardado neste navegador. Baixe o arquivo para levar para outro computador, ou junte com o que você já tinha lá.'}
+        </p>
+        <div className="linha quebra" style={{ gap: 10, marginTop: 14 }}>
+          <button className="bt cheio" onClick={baixar}>Baixar o meu progresso</button>
+          <button className="bt" onClick={() => { arq.current.dataset.juntar = ''; arq.current.click(); }}>Restaurar de um arquivo</button>
+          <button className="bt fantasma" onClick={() => { arq.current.dataset.juntar = '1'; arq.current.click(); }}>Juntar com um arquivo</button>
+          <input ref={arq} type="file" accept="application/json" hidden onChange={(e) => subir(e, e.target.dataset.juntar === '1')} />
+        </div>
+        {aviso && <div className="pilula azul" style={{ marginTop: 14 }}>{aviso}</div>}
+      </section>
+
+      <section className="cartao">
+        <h2 style={{ fontSize: 24 }}>Usar sem internet</h2>
+        <p style={{ color: 'var(--tinta-3)', marginTop: 8 }}>
+          Baixa as questões, as provas e as figuras para este aparelho.
+        </p>
+        <button className="bt cheio" style={{ marginTop: 12 }} onClick={guardarTudo} disabled={guardando}>
+          {guardando ? 'Preparando…' : 'Deixar pronto para usar sem internet'}
+        </button>
+      </section>
+
+      <section className="cartao" style={{ borderColor: 'var(--vermelho)' }}>
+        <h2 style={{ fontSize: 24 }}>Recomeçar do zero</h2>
+        <p style={{ color: 'var(--tinta-3)', marginTop: 8 }}>
+          Apaga notas, datas de revisão, anotações e histórico deste perfil. Não dá para desfazer.
+        </p>
+        <button className="bt" style={{ borderColor: 'var(--vermelho)', color: 'var(--vermelho)', marginTop: 12 }}
+          onClick={() => { if (confirm('Apagar todo o progresso deste perfil?')) { atualizar(() => P.vazio()); setAviso('Progresso apagado.'); } }}>
+          Apagar o meu progresso
+        </button>
+      </section>
+    </div></div></section>
+  );
+}
