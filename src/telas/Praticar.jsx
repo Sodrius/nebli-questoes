@@ -120,6 +120,7 @@ export default function Praticar() {
                   {deProva.length > 5 && <button className="link" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Mostrar as ${deProva.length}`}</button>}
                 </>
               )}
+              {aula.deck && <div className="leitura"><span className="rotulo">No deck NEBLI</span><span>{aula.deck}</span></div>}
               {aula.artigos?.[0] && (
                 <div className="leitura"><span className="rotulo">Leitura sugerida</span>
                   <a href={aula.artigos[0].url} target="_blank" rel="noreferrer">{aula.artigos[0].titulo}</a></div>

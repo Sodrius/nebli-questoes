@@ -283,6 +283,9 @@ def main():
     # Uma leitura sugerida por aula, escolhida e conferida à parte (estudo/leituras-uc03.json).
     lt = os.path.join(RAIZ, 'estudo', 'leituras-uc03.json')
     leituras = json.load(open(lt, encoding='utf-8'))['leituras'] if os.path.exists(lt) else {}
+    # Onde a aula fica no deck, só para a pessoa se localizar.
+    dk = os.path.join(RAIZ, 'estudo', 'deck-aulas.json')
+    no_deck = json.load(open(dk, encoding='utf-8'))['aulas'] if os.path.exists(dk) else {}
     aulas = []
     for f in arquivos:
         d = json.load(open(f, encoding='utf-8'))
@@ -300,6 +303,7 @@ def main():
             'sintese': d.get('sintese_aula', ''),
             'recorte': d.get('recorte', ''),
             'tag': d.get('tag_aula', ''),
+            'deck': no_deck.get(chave, ''),
             'padrao': d.get('padrao', 1),
             'artigos': [leituras[chave]] if chave in leituras else
                        [a for a in d.get('artigos', []) if a.get('visao_geral')] or d.get('artigos', [])[:1],

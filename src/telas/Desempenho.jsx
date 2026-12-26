@@ -51,7 +51,7 @@ export default function Desempenho() {
 
       <div className="cartao destaque" style={{ marginTop: 42 }}>
         <h3>Estudar com a minha IA</h3>
-        <p style={{ margin: '8px 0 14px' }}>Leva para o ChatGPT, o Claude ou outra tudo o que o site sabe do seu estudo, com o pedido pronto. Ela devolve os conceitos para revisar, os cards do Anki para tirar da suspensão e o que ler.</p>
+        <p style={{ margin: '8px 0 14px' }}>Leva para o ChatGPT, o Claude ou outra tudo o que o site sabe do seu estudo, com o pedido pronto.</p>
         <div className="escolhas" style={{ marginBottom: 12 }}>
           {['', ...MATERIAS].map((m) => <button key={m} className={'escolha p' + (materia === m ? ' ativa' : '')} aria-pressed={materia === m} onClick={() => setMateria(m)}>{m ? nomeCurto(m) : 'Tudo'}</button>)}
         </div>
