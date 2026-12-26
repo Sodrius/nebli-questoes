@@ -6,7 +6,9 @@ export default function Explicacao({ texto, pecas = [] }) {
   const alvos = marcado ? [] : termosDosCriterios(pecas, texto);
   return (
     <div className="comentario">
-      {texto.split(/\n{2,}/).map((par, i) => <p key={i}>{marcado ? negritos(par) : destacar(par, alvos)}</p>)}
+      {texto.split(/\n{2,}/).map((par, i) => (/^- /.test(par)
+        ? <ul key={i}>{par.split(/\n?^- /m).filter(Boolean).map((l, j) => <li key={j}>{marcado ? negritos(l) : destacar(l, alvos)}</li>)}</ul>
+        : <p key={i}>{marcado ? negritos(par) : destacar(par, alvos)}</p>))}
     </div>
   );
 }

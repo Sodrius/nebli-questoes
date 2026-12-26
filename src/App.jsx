@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, createContext, useContext, useCallback, u
 import { carregarBanco, carregarProvas } from './dados.js';
 import * as P from './nucleo/progresso.js';
 import * as A from './nucleo/armazenamento.js';
+import { sairDaConta, servico, usuarioDaConta } from './nucleo/conta.js';
 import Entrada from './telas/Entrada.jsx';
 import Inicio from './telas/Inicio.jsx';
 import Praticar from './telas/Praticar.jsx';
@@ -84,7 +85,10 @@ export default function App() {
         pendente.current = null;
         if (!repo) return;
         setSincronia('salvando');
-        repo.salvar(novo).then(() => setSincronia('ok')).catch(() => setSincronia('erro'));
+        repo.salvar(novo).then((r) => {
+          setSincronia('ok');
+          if (r && r !== novo) setProg((agora) => (agora === novo ? r : P.juntar(JSON.parse(JSON.stringify(agora)), r)));   // veio coisa de outro aparelho
+        }).catch(() => setSincronia('erro'));
       }, 350);
       return novo;
     });
@@ -92,7 +96,7 @@ export default function App() {
 
   // fechou ou recarregou antes do respiro: grava na hora
   useEffect(() => {
-    const f = () => { if (repo && pendente.current) { repo.salvar(pendente.current); pendente.current = null; } };
+    const f = () => { if (repo && pendente.current) { repo.salvar(pendente.current).catch(() => {}); pendente.current = null; } };
     window.addEventListener('pagehide', f);
     return () => window.removeEventListener('pagehide', f);
   }, [repo]);
@@ -136,8 +140,16 @@ export default function App() {
     return d.questoes;
   }, [provas]);
 
+  // voltou do Google, ou a conta já estava ligada: confirma quem é e o papel, que o servidor decide
+  useEffect(() => {
+    usuarioDaConta().then((u) => {
+      if (u) setUsuario((antes) => (antes?.id === u.id && antes.papel === u.papel && antes.nome === u.nome ? antes : A.gravarUsuarioAtual(u)));
+      else if (navigator.onLine) servico().then((s) => { if (s) setUsuario((antes) => (antes?.modo === 'conta' ? A.gravarUsuarioAtual(null) : antes)); });
+    }).catch(() => {});
+  }, []);
+
   const entrar = useCallback((u) => { A.gravarUsuarioAtual(u); setUsuario(u); ir('inicio'); }, []);
-  const sair = useCallback(() => { A.gravarUsuarioAtual(null); setUsuario(null); setSessao(null); ir('inicio'); }, [setSessao]);
+  const sair = useCallback(() => { sairDaConta(); A.gravarUsuarioAtual(null); setUsuario(null); setSessao(null); ir('inicio'); }, [setSessao]);
 
   const valor = useMemo(
     () => ({ banco, prog, atualizar, setProg, sessao, setSessao, rota, usuario, entrar, sair, repo, provas, casosProva, pedirProvas, sincronia }),
@@ -213,8 +225,8 @@ function Topo({ rota, prog, usuario, onBusca, sincronia }) {
               {st?.paraHoje > 0 && (
                 <a href="#/revisar" className="nota ambar">{st.paraHoje} para revisar</a>
               )}
-              {usuario.papel === 'monitor' && usuario.modo === 'turma' && <a href="#/acompanhar" className="bt p">Acompanhar alunos</a>}
-              <a href="#/ajustes" className="pilula" title={usuario.modo === 'turma' ? 'turma ' + usuario.turma : 'perfil neste navegador'}>
+              {usuario.papel === 'monitor' && usuario.modo === 'conta' && <a href="#/acompanhar" className="bt p">Acompanhar alunos</a>}
+              <a href="#/ajustes" className="pilula" title={usuario.modo === 'conta' ? usuario.email : 'perfil neste navegador'}>
                 {sincronia === 'salvando' ? '… ' : sincronia === 'erro' ? '! ' : ''}{usuario.nome}
               </a>
             </>

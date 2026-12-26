@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { usar, ir } from '../App.jsx';
 import * as P from '../nucleo/progresso.js';
+import * as A from '../nucleo/armazenamento.js';
 import { carregarProvas } from '../dados.js';
 import BotaoDeck from '../componentes/BotaoDeck.jsx';
 import { motorPreferido, preferirMotor, temAparelho, temNavegador } from '../nucleo/ditado.js';
@@ -69,19 +70,19 @@ export default function Ajustes() {
             <h3 style={{ fontSize: 21 }}>{usuario.nome}</h3>
             <div style={{ color: 'var(--tinta-3)', fontSize: 13.5, marginTop: 4 }}>
               {usuario.papel === 'monitor' ? 'monitor' : 'aluno'} ·{' '}
-              {usuario.modo === 'turma' ? `turma ${usuario.turma}` : 'só neste navegador'}
+              {usuario.modo === 'conta' ? usuario.email : 'só neste navegador'}
             </div>
           </div>
-          <button className="bt fantasma" onClick={() => { sair(); ir('inicio'); }}>Trocar de perfil</button>
+          <button className="bt fantasma" onClick={() => { sair(); ir('inicio'); }}>{usuario.modo === 'conta' ? 'Sair' : 'Trocar de perfil'}</button>
         </div>
       </section>
 
       <section className="cartao">
         <h2 style={{ fontSize: 24 }}>Levar o progresso para outro aparelho</h2>
         <p style={{ color: 'var(--tinta-3)', marginTop: 8 }}>
-          {usuario.modo === 'turma'
-            ? 'Na turma, o progresso vai para o servidor e segue você em qualquer aparelho. O arquivo abaixo serve como cópia de segurança.'
-            : 'Fora da turma, tudo fica guardado neste navegador. Baixe o arquivo para levar para outro computador, ou junte com o que você já tinha lá.'}
+          {usuario.modo === 'conta'
+            ? 'O seu progresso acompanha a sua conta em qualquer aparelho. O arquivo abaixo serve como cópia de segurança.'
+            : 'Sem conta, tudo fica guardado neste navegador. Baixe o arquivo para levar para outro computador, ou junte com o que você já tinha lá.'}
         </p>
         <div className="linha quebra" style={{ gap: 10, marginTop: 14 }}>
           <button className="bt cheio" onClick={baixar}>Baixar o meu progresso</button>
@@ -89,6 +90,14 @@ export default function Ajustes() {
           <button className="bt fantasma" onClick={() => { arq.current.dataset.juntar = '1'; arq.current.click(); }}>Juntar com um arquivo</button>
           <input ref={arq} type="file" accept="application/json" hidden onChange={(e) => subir(e, e.target.dataset.juntar === '1')} />
         </div>
+        {usuario.modo === 'conta' && A.lerPerfis().map((p) => (
+          <button key={p.id} className="bt" style={{ marginTop: 10 }} onClick={async () => {
+            const antigo = await A.repositorioLocal(p.id).carregar();
+            if (!antigo) { setAviso(`O perfil ${p.nome} está vazio.`); return; }
+            atualizar((agora) => ({ ...P.juntar(JSON.parse(JSON.stringify(agora)), antigo), atualizadoEm: new Date().toISOString() }));
+            setAviso(`O progresso de ${p.nome} agora está na sua conta.`);
+          }}>Trazer o progresso de {p.nome}, deste navegador</button>
+        ))}
         {aviso && <div className="pilula azul" style={{ marginTop: 14 }}>{aviso}</div>}
       </section>
 

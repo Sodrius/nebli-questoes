@@ -23,7 +23,7 @@ export default function Acompanhar() {
       .filter((x) => x.item).sort((a, b) => a.media - b.media);
   }, [alunos, banco]);
 
-  if (!pode) return <div className="vazio">Esta página é do professor e dos monitores. Entre com o código de monitor.</div>;
+  if (!pode) return <div className="vazio">Esta página é do professor e dos monitores.</div>;
   if (!alunos) return <div className="carregando"><div className="girando" /></div>;
   const mats = MATERIAS.filter((d) => banco.aulas.some((a) => a.disciplina === d));
 
@@ -36,7 +36,7 @@ export default function Acompanhar() {
       </div></nav>
       <section className="faixa"><div className="dentro">
         {erro && <div className="cartao">{erro}</div>}
-        {alunos.length === 0 && !erro && <div className="vazio">Nenhum aluno entrou com o código da turma ainda.</div>}
+        {alunos.length === 0 && !erro && <div className="vazio">Nenhum aluno entrou ainda.</div>}
         {aba === 'alunos' && alunos.length > 0 && (
           <div className="tabela-caixa"><table className="tabela">
             <thead><tr><th>Aluno</th><th>Itens</th><th>Média</th>{mats.map((d) => <th key={d}>{nomeCurto(d)}</th>)}<th>Último acesso</th></tr></thead>
@@ -70,7 +70,7 @@ function LinhaAluno({ a, mats, banco, aberto, abrir }) {
   return (
     <>
       <tr onClick={abrir} style={{ cursor: 'pointer' }}>
-        <td style={{ color: 'var(--tinta)' }}>{a.nome}</td><td>{a.itens}</td><td><Nota v={a.media} /></td>
+        <td style={{ color: 'var(--tinta)' }}>{a.nome}<span className="discreto" style={{ display: 'block', fontSize: 12.5 }}>{a.email}</span></td><td>{a.itens}</td><td><Nota v={a.media} /></td>
         {mats.map((d) => <td key={d}><Nota v={m.get(d)} /></td>)}
         <td>{a.ultimaEm ? a.ultimaEm.split('-').reverse().join('/') : '—'}</td>
       </tr>
@@ -96,8 +96,8 @@ function baixarCsv(alunos, banco, mats) {
     const s = String(v ?? '');
     return `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;   // nome começando com = viraria fórmula
   };
-  const linhas = [['Aluno', 'Itens respondidos', 'Média', ...mats, 'Último acesso'],
-    ...alunos.map((a) => { const m = resumo(a, banco); return [a.nome, a.itens, a.media, ...mats.map((d) => m.get(d)), a.ultimaEm]; })];
+  const linhas = [['Aluno', 'E-mail', 'Itens respondidos', 'Média', ...mats, 'Último acesso'],
+    ...alunos.map((a) => { const m = resumo(a, banco); return [a.nome, a.email, a.itens, a.media, ...mats.map((d) => m.get(d)), a.ultimaEm]; })];
   const u = URL.createObjectURL(new Blob(['\ufeff' + linhas.map((l) => l.map(celula).join(';')).join('\n')], { type: 'text/csv' }));
   const el = Object.assign(document.createElement('a'), { href: u, download: 'uc03-acompanhamento.csv' });
   el.click();

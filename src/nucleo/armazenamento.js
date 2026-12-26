@@ -1,8 +1,10 @@
 // Camada de armazenamento. Dois adaptadores com a mesma interface:
 //  - local  : tudo no navegador (padrão, funciona sem servidor)
-//  - remoto : fala com /api (turma de monitoria, quando houver banco configurado)
+//  - conta  : conta Google, com o progresso no servidor (conta.js)
 //
 // A interface é a mesma dos dois lados, de modo que as telas não sabem onde o dado está.
+
+import { repositorioConta } from './conta.js';
 
 export const CHAVE_PERFIS = 'nebli-perfis-v1';
 export const CHAVE_SESSAO_USUARIO = 'nebli-usuario-v1';
@@ -103,73 +105,9 @@ function migrarDaVersao1() {
   }
 }
 
-/* ---------------- adaptador remoto ---------------- */
-
-export function repositorioRemoto(usuario) {
-  const cabecalhos = () => ({
-    'Content-Type': 'application/json',
-    'x-nebli-codigo': usuario?.codigo || '',
-    'x-nebli-aluno': usuario?.id || '',
-  });
-
-  async function pedir(caminho, opcoes = {}) {
-    const r = await fetch('/api/' + caminho, { ...opcoes, headers: cabecalhos() });
-    if (!r.ok) {
-      const corpo = await r.json().catch(() => ({}));
-      const erro = new Error(corpo.erro || `falha em /api/${caminho}`);
-      erro.status = r.status;
-      erro.detalhe = corpo;
-      throw erro;
-    }
-    return r.json();
-  }
-
-  return {
-    tipo: 'remoto',
-    perfilId: usuario?.id,
-    async carregar() {
-      const r = await pedir('progresso');
-      return r.progresso || null;
-    },
-    async salvar(progresso) {
-      await pedir('progresso', { method: 'PUT', body: JSON.stringify({ progresso }) });
-      return progresso;
-    },
-    async registrarEventos(eventos) {
-      if (!eventos?.length) return;
-      await pedir('eventos', { method: 'POST', body: JSON.stringify({ eventos }) });
-    },
-    async listarAlunos() {
-      const r = await pedir('turma');
-      return r.alunos || [];
-    },
-    async progressoDe(alunoId) {
-      const r = await pedir('turma?aluno=' + encodeURIComponent(alunoId));
-      return r.progresso || null;
-    },
-  };
-}
-
 /* ---------------- escolha do adaptador ---------------- */
 
 export function criarRepositorio(usuario) {
-  if (usuario?.modo === 'turma') return repositorioRemoto(usuario);
+  if (usuario?.modo === 'conta') return repositorioConta(usuario);
   return repositorioLocal(usuario?.id || 'convidado');
-}
-
-// Tenta entrar numa turma. Se a API não estiver configurada, devolve o motivo
-// para a tela oferecer o modo local sem travar ninguém.
-export async function entrarNaTurma(codigo, nome) {
-  try {
-    const r = await fetch('/api/entrar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ codigo, nome }),
-    });
-    const corpo = await r.json().catch(() => ({}));
-    if (!r.ok) return { ok: false, motivo: corpo.erro || 'não consegui entrar', status: r.status };
-    return { ok: true, usuario: { ...corpo.usuario, codigo, modo: 'turma' } };
-  } catch {
-    return { ok: false, motivo: 'servidor fora do ar', status: 0 };
-  }
 }

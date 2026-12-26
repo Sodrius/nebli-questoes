@@ -32,8 +32,9 @@ disciplina: para outra, conte com ajustes.
 
 ## Onde fica o progresso
 
-No navegador de cada pessoa. A pasta `api/` tem um modo de turma opcional com Postgres,
-descrito em `api/esquema.sql` e `api/_banco.js`.
+No navegador de cada pessoa. Para ter login com Google e progresso no servidor, crie um projeto no Supabase, rode
+`supabase/esquema.sql`, ligue o provedor Google e preencha `public/conta.json` com `url` e `chave` (a chave pública).
+Quem é monitor fica na tabela `privado.monitores`, no servidor.
 
 ## Licença
 
