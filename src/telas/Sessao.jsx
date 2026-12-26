@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usar, ir } from '../App.jsx';
 import * as P from '../nucleo/progresso.js';
 import Voz from '../componentes/Voz.jsx';
+import { juntarFala } from '../nucleo/ditado.js';
 import Grifavel from '../componentes/Grifavel.jsx';
 import Explicacao from '../componentes/Explicacao.jsx';
 import { Figura } from '../componentes/Blocos.jsx';
@@ -192,7 +193,7 @@ export default function Sessao() {
             <Grifavel key={item.chave} className="pergunta" texto={item.pergunta} {...grifo(item.chave)} />
             {item.figuras?.map((f) => <Figura key={f.f} arquivo={f.f} legenda={f.legenda} fonte={f.fonte} pasta={f.pasta} />)}
             <div style={{ marginTop: 14 }}>
-              <Voz aoTexto={(trecho) => atualizarResposta({ texto: ((r.texto || '') + ' ' + trecho).trim() })} />
+              <Voz aoTexto={(trecho) => atualizarResposta({ texto: juntarFala(r.texto, trecho) })} />
             </div>
             <textarea className="campo" style={{ marginTop: 8 }} placeholder="Escreva ou dite a resposta"
               value={r.texto || ''} onChange={(e) => atualizarResposta({ texto: e.target.value })} />

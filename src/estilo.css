@@ -629,3 +629,5 @@ textarea.campo { resize: vertical; min-height: 170px; line-height: 1.65; font-si
   .cortina { padding: 5vh 12px; }
   .topo .topo-fim .pilula { display: none; }
 }
+
+.voz-oferta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex-basis: 100%; padding: 10px 14px; border-radius: 9px; background: var(--marca-fundo); color: var(--tinta); font-size: 14px; }

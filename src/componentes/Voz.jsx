@@ -1,68 +1,68 @@
 import { useEffect, useRef, useState } from 'react';
+import { usar } from '../App.jsx';
+import { corrigirTermos, gravarAparelho, modeloBaixado, motorPreferido, ouvirNavegador, preferirMotor, temAparelho } from '../nucleo/ditado.js';
 
-// Ditado: o que você fala entra no campo de resposta.
-// Usa o reconhecimento de fala do próprio navegador (Chrome, Edge e Safari recente).
-const Reconhecimento = typeof window !== 'undefined'
-  ? (window.SpeechRecognition || window.webkitSpeechRecognition)
-  : null;
+const AVISOS = {
+  permissao: 'O microfone está bloqueado. Libere nas permissões deste site e tente de novo.',
+  microfone: 'Não encontrei um microfone livre neste aparelho.',
+  silencio: 'Não ouvi nada. Chegue mais perto do microfone e tente de novo.',
+  aparelho: 'Não consegui transcrever aqui. Use o microfone do teclado do celular ou o ditado do computador.',
+  servico: 'O ditado deste navegador não respondeu.',
+};
 
-export const vozDisponivel = Boolean(Reconhecimento);
-
-export default function Voz({ aoTexto, titulo = 'Ditar a resposta' }) {
-  const [ligado, setLigado] = useState(false);
+// Ditado: o que a pessoa fala entra no campo de resposta.
+export default function Voz({ aoTexto }) {
+  const { banco } = usar();
+  const [motor, setMotor] = useState(motorPreferido);
+  const [fase, setFase] = useState('parado');          // parado | ouvindo | espera
   const [parcial, setParcial] = useState('');
-  const [erro, setErro] = useState('');
-  const refRec = useRef(null);
-  const refTexto = useRef(aoTexto);
-  refTexto.current = aoTexto;
+  const [aviso, setAviso] = useState('');
+  const [oferta, setOferta] = useState(false);         // oferecer o modo deste aparelho
+  const parar = useRef(null);
+  const texto = useRef(aoTexto);
+  const vivo = useRef(true);
+  texto.current = aoTexto;
 
-  useEffect(() => () => { try { refRec.current?.stop(); } catch { /* já parado */ } }, []);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; parar.current?.(); }; }, []);
+  const se = (f) => (...a) => { if (vivo.current) f(...a); };
 
-  if (!Reconhecimento) return null;
+  if (!motor) return <span className="discreto">Para ditar, use o microfone do teclado do seu aparelho.</span>;
 
-  function alternar() {
-    if (ligado) {
-      try { refRec.current?.stop(); } catch { /* já parado */ }
-      setLigado(false);
-      return;
+  async function comecar(qual) {
+    setAviso(''); setOferta(false); setParcial('');
+    const comum = {
+      aoTexto: (t) => texto.current(qual === 'aparelho' ? corrigirTermos(t, banco) : t),
+      aoErro: se((tipo) => { setAviso(AVISOS[tipo]); if (tipo === 'servico' && temAparelho) setOferta(true); }),
+      aoFim: se(() => { setFase('parado'); setParcial(''); parar.current = null; }),
+    };
+    setFase('ouvindo');
+    if (qual === 'navegador') parar.current = ouvirNavegador({ ...comum, aoParcial: se(setParcial) });
+    else {
+      const p = await gravarAparelho({ ...comum, aoEstado: se((x) => { setFase('espera'); setParcial(x); }) });
+      if (vivo.current) parar.current = p; else p();
     }
-    const r = new Reconhecimento();
-    r.lang = 'pt-BR';
-    r.continuous = true;
-    r.interimResults = true;
-    r.onresult = (ev) => {
-      let fechado = '';
-      let aberto = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const t = ev.results[i][0].transcript;
-        if (ev.results[i].isFinal) fechado += t;
-        else aberto += t;
-      }
-      setParcial(aberto);
-      if (fechado) {
-        refTexto.current(fechado.trim());
-        setParcial('');
-      }
-    };
-    r.onerror = (ev) => {
-      setErro(ev.error === 'not-allowed'
-        ? 'O navegador não deixou usar o microfone. Libere nas permissões do site.'
-        : 'O ditado parou: ' + ev.error);
-      setLigado(false);
-    };
-    r.onend = () => { setLigado(false); setParcial(''); };
-    refRec.current = r;
-    setErro('');
-    try { r.start(); setLigado(true); } catch { setErro('Não consegui abrir o microfone.'); }
   }
+
+  function tocar() {
+    if (fase === 'ouvindo') { parar.current?.(); return; }
+    if (motor === 'aparelho' && !modeloBaixado()) { setOferta(true); return; }
+    comecar(motor);
+  }
+  function aceitar() { preferirMotor('aparelho'); setMotor('aparelho'); comecar('aparelho'); }
 
   return (
     <span className="voz">
-      <button type="button" className={'bt p ' + (ligado ? 'gravando' : 'fantasma')} onClick={alternar} title={titulo}>
-        {ligado ? <><span className="ponto-voz" /> Ouvindo… toque para parar</> : 'Ditar'}
+      <button type="button" className={'bt p ' + (fase === 'ouvindo' ? 'gravando' : 'fantasma')} disabled={fase === 'espera'} onClick={tocar}>
+        {fase === 'ouvindo' ? <><span className="ponto-voz" /> Ouvindo. Toque para parar</> : 'Ditar'}
       </button>
-      {parcial && <span className="voz-parcial">{parcial}</span>}
-      {erro && <span className="voz-erro">{erro}</span>}
+      {parcial && <span className="voz-parcial" aria-live="polite">{parcial}</span>}
+      {aviso && <span className="voz-erro" role="alert">{aviso}</span>}
+      {oferta && fase === 'parado' && (
+        <span className="voz-oferta">
+          O ditado pode funcionar dentro do seu aparelho, sem enviar a sua voz. Baixa cerca de 80 MB, uma vez só.
+          <button type="button" className="bt cheio p" onClick={aceitar}>Baixar e ditar</button>
+        </span>
+      )}
     </span>
   );
 }

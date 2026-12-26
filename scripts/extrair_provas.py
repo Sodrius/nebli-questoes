@@ -527,7 +527,7 @@ def main():
     for q in antigas:
         por[(q['ano'], q['prova'])][q['q']] = q
     todas, casos = [], {}
-    lista = [(k, pdf) for k, pdf in sorted(catalogo().items(), reverse=True) if k in por or k[0] >= 2026]
+    lista = [(k, pdf) for k, pdf in sorted(catalogo().items(), reverse=True) if k in por or k[0] >= 2023]
     with ProcessPoolExecutor(max_workers=5) as ex:
         feitos = list(ex.map(extrair, *zip(*[k for k, _ in lista]), [p for _, p in lista], [gravar] * len(lista)))
     for (k, _), (qs, cs) in zip(lista, feitos):

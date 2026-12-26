@@ -1,5 +1,6 @@
 import Blocos from './Blocos.jsx';
 import Voz from './Voz.jsx';
+import { juntarFala } from '../nucleo/ditado.js';
 import Alternativas from './Alternativas.jsx';
 import CorrecaoProva from './CorrecaoProva.jsx';
 import { valorDaQuestao, numeroBR, nomeCurto } from '../dados.js';
@@ -21,7 +22,7 @@ export default function QuestaoProva({ q, estado = {}, muda, grifo, rotulo }) {
         ? <Alternativas q={q} estado={estado} muda={muda} />
         : (
           <>
-            {!estado.aberta && <div style={{ marginTop: 12 }}><Voz aoTexto={(t) => muda((a) => ({ texto: ((a.texto || '') + ' ' + t).trim() }))} /></div>}
+            {!estado.aberta && <div style={{ marginTop: 12 }}><Voz aoTexto={(t) => muda((a) => ({ texto: juntarFala(a.texto, t) }))} /></div>}
             <textarea className="campo" style={{ marginTop: 8 }} placeholder="Escreva ou dite a resposta" value={texto} onChange={(ev) => muda({ texto: ev.target.value })} />
           </>
         )}

@@ -280,6 +280,9 @@ def main():
     arquivos = sorted(glob.glob(os.path.join(RAIZ, 'estudo', 'aulas', '*.json')))
     if not arquivos:
         print('nenhuma aula encontrada em', RAIZ); sys.exit(1)
+    # Uma leitura sugerida por aula, escolhida e conferida à parte (estudo/leituras-uc03.json).
+    lt = os.path.join(RAIZ, 'estudo', 'leituras-uc03.json')
+    leituras = json.load(open(lt, encoding='utf-8'))['leituras'] if os.path.exists(lt) else {}
     aulas = []
     for f in arquivos:
         d = json.load(open(f, encoding='utf-8'))
@@ -298,7 +301,8 @@ def main():
             'recorte': d.get('recorte', ''),
             'tag': d.get('tag_aula', ''),
             'padrao': d.get('padrao', 1),
-            'artigos': [a for a in d.get('artigos', []) if a.get('visao_geral')] or d.get('artigos', [])[:1],
+            'artigos': [leituras[chave]] if chave in leituras else
+                       [a for a in d.get('artigos', []) if a.get('visao_geral')] or d.get('artigos', [])[:1],
             'questoes': [dict(converte_questao(q), numero=k + 1)
                          for k, q in enumerate(d.get('questoes', []))],
         })

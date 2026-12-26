@@ -3,8 +3,10 @@ import { usar, ir } from '../App.jsx';
 import * as P from '../nucleo/progresso.js';
 import { carregarProvas } from '../dados.js';
 import BotaoDeck from '../componentes/BotaoDeck.jsx';
+import { motorPreferido, preferirMotor, temAparelho, temNavegador } from '../nucleo/ditado.js';
 
 export default function Ajustes() {
+  const [motor, setMotor] = useState(motorPreferido);
   const { prog, atualizar, usuario, sair } = usar();
   const [aviso, setAviso] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -89,6 +91,18 @@ export default function Ajustes() {
         </div>
         {aviso && <div className="pilula azul" style={{ marginTop: 14 }}>{aviso}</div>}
       </section>
+
+      {temNavegador && temAparelho && (
+        <section className="cartao">
+          <h2 style={{ fontSize: 24 }}>Ditado</h2>
+          <p className="discreto" style={{ margin: '8px 0 12px' }}>O do navegador escreve enquanto você fala. O deste aparelho escreve quando você para, funciona sem internet depois do primeiro uso e não envia a sua voz.</p>
+          <div className="escolhas">
+            {[['navegador', 'Do navegador'], ['aparelho', 'Neste aparelho']].map(([m, nome]) => (
+              <button key={m} className={'escolha' + (motor === m ? ' ativa' : '')} aria-pressed={motor === m} onClick={() => { preferirMotor(m); setMotor(m); }}>{nome}</button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="cartao">
         <h2 style={{ fontSize: 24 }}>Usar sem internet</h2>
