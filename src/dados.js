@@ -18,6 +18,7 @@ export async function carregarBanco() {
         i.indice = idx;
         i.chave = `${a.chave}::${q.id}::${i.letra || idx}`;
         i.total = i.pecas.reduce((s, p) => s + p.pontos, 0) || 100;
+        valorarPecas(i);
       });
       q.bonus.forEach((b, idx) => {
         b.chave = `${a.chave}::${q.id}::b${idx}`;
@@ -27,10 +28,30 @@ export async function carregarBanco() {
     });
   });
   banco.itens = banco.aulas.flatMap((a) => a.questoes.flatMap((q) => q.itens));
+  banco.porChave = new Map();
   banco.casos = banco.aulas.flatMap((a) => a.questoes);
   banco.bonus = banco.aulas.flatMap((a) => a.questoes.flatMap((q) => q.bonus));
+  banco.itens.forEach((i) => banco.porChave.set(i.chave, i));
   cache = banco;
+  garantirRespostas();            // em segundo plano: a correção só é usada minutos depois
   return banco;
+}
+
+// As respostas comentadas vêm num arquivo à parte, para a primeira tela abrir leve.
+let respostas = null;
+export function garantirRespostas() {
+  respostas ||= fetch(`${import.meta.env.BASE_URL}respostas.json`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('respostas'))))
+    .then((d) => {
+      Object.entries(d.respostas || {}).forEach(([chave, v]) => {
+        const i = cache?.porChave.get(chave);
+        if (i) { i.comentario = v.c || ''; i.modelo = v.m || ''; }
+      });
+      if (cache) cache.comRespostas = true;
+      return true;
+    })
+    .catch(() => { respostas = null; return false; });
+  return respostas;
 }
 
 let cacheProvas = null;
@@ -248,6 +269,26 @@ export function sessaoDeItens(itens, { descricao, modo = 'tutor', tempo = true }
     respostas: {},
     descricao: descricao || `${itens.length} itens`,
   };
+}
+
+// Cada pergunta vale 1,0, como nas provas: três critérios de 0,4, 0,3 e 0,3.
+// O critério que mais pesa no gabarito fica com 0,4. Quem tem dois ou quatro critérios divide na mesma escala.
+const ESCALA = { 1: [1], 2: [0.5, 0.5], 3: [0.4, 0.3, 0.3], 4: [0.3, 0.3, 0.2, 0.2], 5: [0.2, 0.2, 0.2, 0.2, 0.2] };
+export function valorarPecas(item) {
+  const n = item.pecas.length;
+  const escala = ESCALA[n] || item.pecas.map(() => 1 / n);
+  const ordem = item.pecas.map((p, i) => [p.pontos, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  ordem.forEach(([, i], posicao) => {
+    item.pecas[i].valor = escala[posicao];
+    item.pecas[i].pontos = Math.round(escala[posicao] * 100);
+  });
+  item.valor = item.pecas.reduce((s, p) => s + p.valor, 0);
+  item.total = item.pecas.reduce((s, p) => s + p.pontos, 0) || 100;
+}
+
+// Nota da pergunta em pontos (0 a 1,0), pelos critérios que você marcou.
+export function pontosDoItem(item, marcas) {
+  return item.pecas.reduce((s, p, i) => s + p.valor * (marcas?.[i] ?? 0), 0);
 }
 
 /* ---------------- questões de prova ---------------- */

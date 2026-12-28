@@ -1,7 +1,7 @@
 // Faz o site abrir e funcionar sem internet.
 // Guarda o essencial (página, código, banco de questões) e serve do cache quando a rede falta.
 const VERSAO = 'nebli-v2';
-const ESSENCIAL = ['/', '/index.html', '/banco.json', '/provas.json', '/deck.json', '/conta.json'];
+const ESSENCIAL = ['/', '/index.html', '/banco.json', '/respostas.json', '/provas.json', '/deck.json', '/conta.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   // arquivos com hash no nome e figuras: cache primeiro, são imutáveis
-  const imutavel = url.pathname.startsWith('/assets/') || url.pathname.startsWith('/provas-img-v2/');
+  const imutavel = url.pathname.startsWith('/assets/') || url.pathname.startsWith('/provas-img-v2/') || url.pathname.startsWith('/figuras/');
   if (imutavel) {
     e.respondWith((async () => {
       const achado = await caches.match(req);

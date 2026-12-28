@@ -3,7 +3,7 @@ import Explicacao from './Explicacao.jsx';
 import { corNota, notaDaQuestao, numeroBR, valorDaQuestao } from '../dados.js';
 
 // O que aparece depois de responder: gabarito, explicação e os critérios do professor, já valendo nota.
-export default function CorrecaoProva({ q, estado, aoMarcar }) {
+export default function CorrecaoProva({ q, estado, aoMarcar, grifo }) {
   const c = q.correcao;
   const marcas = estado.marcas || {};
   const objetiva = q.alternativas && q.certas?.length > 0;
@@ -15,7 +15,7 @@ export default function CorrecaoProva({ q, estado, aoMarcar }) {
       {!q.gabarito.length && !q.explicacao && (
         <p className="discreto">{objetiva ? 'O professor não deixou comentário nesta questão.' : 'O gabarito divulgado não traz a resposta desta questão.'}</p>
       )}
-      {q.explicacao && <div style={{ marginTop: 18 }}><span className="rotulo">Explicação</span><Explicacao texto={q.explicacao} /></div>}
+      {q.explicacao && <div style={{ marginTop: 18 }}><span className="rotulo">Explicação</span><Explicacao texto={q.explicacao} grifo={grifo} /></div>}
 
       {!objetiva && (
         <div className="correcao">
@@ -59,14 +59,6 @@ export default function CorrecaoProva({ q, estado, aoMarcar }) {
         </div>
       )}
 
-      {q.relacionados?.length > 0 && (
-        <div className="ligacoes">
-          <span className="rotulo">Praticar este assunto</span>
-          {q.relacionados.slice(0, 2).map((rl) => (
-            <a key={rl.chave} href={`#/montar?caso=${rl.aula}::${rl.caso}`}>{rl.pergunta}<small>{rl.rotulo.replace('UC03 · ', '')}</small></a>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

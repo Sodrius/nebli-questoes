@@ -4,7 +4,7 @@ import Grifavel from './Grifavel.jsx';
 const BASE = import.meta.env.BASE_URL;
 
 // Figura que abre em tela cheia: em imagem de exame, o detalhe é a questão.
-export function Figura({ arquivo, legenda, fonte, pasta = 'provas-img-v2' }) {
+export function Figura({ arquivo, legenda, alt, fonte, pasta = 'provas-img-v2', comLegenda = false }) {
   const [grande, setGrande] = useState(false);
   useEffect(() => {
     if (!grande) return;
@@ -16,9 +16,13 @@ export function Figura({ arquivo, legenda, fonte, pasta = 'provas-img-v2' }) {
   return (
     <figure className="figura-prova">
       <button className="figura-bt" onClick={() => setGrande(true)} aria-label="Ampliar a figura">
-        <img src={src} alt={legenda || 'Figura da questão'} loading="lazy" />
+        <img src={src} alt={legenda || alt || 'Figura da questão'} loading="lazy" />
       </button>
-      {(legenda || fonte) && <figcaption>{legenda}{fonte && <span className="fonte"> {fonte}</span>}</figcaption>}
+
+      {comLegenda && legenda && (
+        <figcaption>{legenda}{fonte ? <span className="figura-fonte">{fonte}</span> : null}</figcaption>
+      )}
+
       {grande && (
         <div className="cortina figura-grande" onClick={() => setGrande(false)}>
           <img src={src} alt={legenda || 'Figura ampliada'} />

@@ -12,7 +12,12 @@ export function servico() {
     const { createClient } = await import('@supabase/supabase-js');
     const cliente = createClient(c.url, c.chave, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
     const aberto = await fetch(c.url + '/auth/v1/settings', { headers: { apikey: c.chave } }).then((r) => r.json()).catch(() => null);
-    return { cliente, google: Boolean(aberto?.external?.google) };
+    return {
+      cliente,
+      google: Boolean(aberto?.external?.google),
+      email: Boolean(aberto?.external?.email),
+      cadastroAberto: aberto ? aberto.disable_signup !== true : false,
+    };
   })().catch(() => { pronta = null; return null; });
   return pronta;
 }
@@ -23,6 +28,57 @@ export async function entrarComGoogle() {
   const { error } = await s.cliente.auth.signInWithOAuth({
     provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } },
   });
+  if (error) throw error;
+}
+
+// Conta por e-mail e senha, para quem não usa o Google.
+export async function criarConta({ nome, email, senha }) {
+  const s = await servico();
+  if (!s) throw new Error('sem conexão');
+  const { data, error } = await s.cliente.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password: senha,
+    options: { data: { full_name: nome.trim() }, emailRedirectTo: window.location.origin + window.location.pathname },
+  });
+  if (error) throw error;
+  if (data.session) return { entrou: true, precisaConfirmar: false };
+  // O servidor marca o e-mail como confirmado na hora do cadastro (a mensagem de confirmação não chegava),
+  // então a entrada é imediata: basta pedir a sessão com a senha que a pessoa acabou de escolher.
+  try {
+    await entrarComEmail({ email, senha });
+    return { entrou: true, precisaConfirmar: false };
+  } catch (e) {
+    return { entrou: false, precisaConfirmar: true };
+  }
+}
+
+export async function entrarComEmail({ email, senha }) {
+  const s = await servico();
+  if (!s) throw new Error('sem conexão');
+  const { error } = await s.cliente.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha });
+  if (error) throw error;
+}
+
+export async function reenviarConfirmacao(email) {
+  const s = await servico();
+  if (!s) throw new Error('sem conexão');
+  const { error } = await s.cliente.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+  if (error) throw error;
+}
+
+export async function esqueciASenha(email) {
+  const s = await servico();
+  if (!s) throw new Error('sem conexão');
+  const { error } = await s.cliente.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo: window.location.origin + window.location.pathname + '#/ajustes',
+  });
+  if (error) throw error;
+}
+
+export async function trocarSenha(senha) {
+  const s = await servico();
+  if (!s) throw new Error('sem conexão');
+  const { error } = await s.cliente.auth.updateUser({ password: senha });
   if (error) throw error;
 }
 
@@ -52,8 +108,10 @@ function resumir(p) {
   const feitos = Object.entries(p.itens || {}).filter(([, r]) => r.tentativas?.length && r.ultimaNota != null);
   const notas = Object.fromEntries(feitos.map(([k, r]) => [k, r.ultimaNota]));
   const v = Object.values(notas);
+  const tempos = feitos.map(([, r]) => [...r.tentativas].reverse().find((t) => t.segundos > 0)?.segundos).filter(Boolean);
   return {
     itens: v.length, media: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null, notas,
+    tempo: tempos.length ? Math.round(tempos.reduce((a, b) => a + b, 0) / tempos.length) : null,
     ultimaEm: feitos.map(([, r]) => r.ultimaEm || '').sort().pop() || '',
   };
 }
@@ -112,6 +170,7 @@ export function repositorioConta(usuario) {
       this.salvar(junto).catch(() => {});
       return junto;
     },
+    salvarLocal: gravarLocal,
     salvar(p) {
       gravarLocal(p);
       const vez = fila.then(() => enviar(p));
@@ -119,6 +178,19 @@ export function repositorioConta(usuario) {
       return vez;
     },
     async registrarEventos() { /* o próprio progresso já é o registro */ },
+    // Estrelas e comentário da questão. Ficam numa tabela à parte, porque são da questão,
+    // não do estudo de quem respondeu: é com elas que as questões melhoram de um ano para o outro.
+    async avaliarQuestao(chave, { estrelas, comentario }) {
+      const db = await banco();
+      const { error } = await db.from('avaliacoes')
+        .upsert({ user_id: usuario.id, chave, estrelas: estrelas || 0, comentario: comentario || null }, { onConflict: 'user_id,chave' });
+      if (error) throw error;
+    },
+    async lerAvaliacoes() {
+      const { data, error } = await (await banco()).from('avaliacoes').select('chave, estrelas, comentario, atualizado_em').order('atualizado_em', { ascending: false });
+      if (error) throw new Error(error.message);
+      return data;
+    },
     async listarAlunos() {
       const { data, error } = await (await banco()).from('progresso').select('user_id, nome, email, resumo').neq('user_id', usuario.id).order('nome');
       if (error) throw new Error(error.message);

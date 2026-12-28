@@ -75,11 +75,16 @@ export function repositorioLocal(perfilId) {
         return null;
       }
     },
+    salvarLocal(progresso) {
+      try { localStorage.setItem(chaveProgresso(perfilId), JSON.stringify(progresso)); } catch { /* sem espaço */ }
+    },
     async salvar(progresso) {
       localStorage.setItem(chaveProgresso(perfilId), JSON.stringify(progresso));
       return progresso;
     },
     async registrarEventos() { /* no modo local o próprio progresso já é o registro */ },
+    async avaliarQuestao() { /* sem conta, a avaliação fica só no progresso deste navegador */ },
+    async lerAvaliacoes() { return []; },
     async listarAlunos() { return []; },
     async progressoDe() { return null; },
   };

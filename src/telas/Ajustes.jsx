@@ -2,27 +2,23 @@ import { useRef, useState } from 'react';
 import { usar, ir } from '../App.jsx';
 import * as P from '../nucleo/progresso.js';
 import * as A from '../nucleo/armazenamento.js';
-import { carregarProvas } from '../dados.js';
+import { guardarTudo as guardarOffline } from '../nucleo/offline.js';
 import BotaoDeck from '../componentes/BotaoDeck.jsx';
 import { motorPreferido, preferirMotor, temAparelho, temNavegador } from '../nucleo/ditado.js';
 
 export default function Ajustes() {
   const [motor, setMotor] = useState(motorPreferido);
-  const { prog, atualizar, usuario, sair } = usar();
+  const { prog, atualizar, usuario, sair, barra, setBarra } = usar();
   const [aviso, setAviso] = useState('');
   const [guardando, setGuardando] = useState(false);
 
   async function guardarTudo() {
-    if (!('serviceWorker' in navigator)) { setAviso('Este navegador não guarda páginas para uso sem internet.'); return; }
     setGuardando(true);
     try {
-      const provas = await carregarProvas();
-      const base = import.meta.env.BASE_URL;
-      const urls = [base, `${base}banco.json`, `${base}provas.json`,
-        ...new Set([...JSON.stringify(provas).matchAll(/[\w-]+\.webp/g)].map((m) => `${base}provas-img-v2/${m[0]}`))];
-      const reg = await navigator.serviceWorker.ready;
-      reg.active?.postMessage({ tipo: 'guardar-tudo', urls });
-      setAviso(`Guardando ${urls.length} arquivos. Pode fechar: quando acabar, o site abre sem internet.`);
+      const r = await guardarOffline({ forcar: true });
+      setAviso(r.feito
+        ? `Guardando ${r.arquivos} arquivos. Pode fechar: o site já abre sem internet.`
+        : 'Este navegador não guarda páginas para uso sem internet.');
     } catch (e) {
       setAviso('Não deu: ' + e.message);
     }
@@ -90,6 +86,10 @@ export default function Ajustes() {
           <button className="bt fantasma" onClick={() => { arq.current.dataset.juntar = '1'; arq.current.click(); }}>Juntar com um arquivo</button>
           <input ref={arq} type="file" accept="application/json" hidden onChange={(e) => subir(e, e.target.dataset.juntar === '1')} />
         </div>
+        <p style={{ marginTop: 14, fontSize: 14 }}>
+          Para levar as provas antigas, as questões autorais e as suas respostas em arquivo de leitura,
+          abra <a href="#/baixar">Baixar o material</a>.
+        </p>
         {usuario.modo === 'conta' && A.lerPerfis().map((p) => (
           <button key={p.id} className="bt" style={{ marginTop: 10 }} onClick={async () => {
             const antigo = await A.repositorioLocal(p.id).carregar();
@@ -99,6 +99,16 @@ export default function Ajustes() {
           }}>Trazer o progresso de {p.nome}, deste navegador</button>
         ))}
         {aviso && <div className="pilula azul" style={{ marginTop: 14 }}>{aviso}</div>}
+      </section>
+
+      <section className="cartao">
+        <h2 style={{ fontSize: 24 }}>Onde fica o menu</h2>
+        <p className="discreto" style={{ margin: '8px 0 12px' }}>Na lateral sobra altura para as listas; em cima sobra largura. Enquanto você responde uma questão, o menu vai sempre para cima.</p>
+        <div className="escolhas">
+          {[['lado', 'Na lateral esquerda'], ['topo', 'Em cima']].map(([v, nome]) => (
+            <button key={v} className={'escolha' + (barra === v ? ' ativa' : '')} aria-pressed={barra === v} onClick={() => setBarra(v)}>{nome}</button>
+          ))}
+        </div>
       </section>
 
       {temNavegador && temAparelho && (

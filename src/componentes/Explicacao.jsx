@@ -1,20 +1,25 @@
+import { CaixaGrifo, Marcado, semAsteriscos } from './Grifavel.jsx';
+
 // Texto comentado. O que vale ponto aparece em negrito dentro da prosa.
 // Nas aulas revisadas o autor marca com **…**; nas antigas, procuramos o trecho do critério.
-export default function Explicacao({ texto, pecas = [] }) {
+// Com `grifo`, o aluno também pode grifar a explicação, como faz no caso e na pergunta.
+export default function Explicacao({ texto, pecas = [], grifo }) {
   if (!texto) return null;
   const marcado = texto.includes('**');
   const alvos = marcado ? [] : termosDosCriterios(pecas, texto);
-  return (
-    <div className="comentario">
-      {texto.split(/\n{2,}/).map((par, i) => (/^- /.test(par)
-        ? <ul key={i}>{par.split(/\n?^- /m).filter(Boolean).map((l, j) => <li key={j}>{marcado ? negritos(l) : destacar(l, alvos)}</li>)}</ul>
-        : <p key={i}>{marcado ? negritos(par) : destacar(par, alvos)}</p>))}
-    </div>
-  );
-}
+  const grifos = grifo?.grifos || [];
 
-function negritos(par) {
-  return par.split('**').map((t, i) => (i % 2 ? <b key={i} className="criterio">{t}</b> : t));
+  const paragrafo = (par) => {
+    const { texto: puro, negritos } = marcado ? semAsteriscos(par) : { texto: par, negritos: faixasDosAlvos(par, alvos) };
+    return <Marcado texto={puro} negritos={negritos} grifos={grifos} aoApagar={grifo?.aoApagar} />;
+  };
+
+  const corpo = texto.split(/\n{2,}/).map((par, i) => (/^- /.test(par)
+    ? <ul key={i}>{par.split(/\n?^- /m).filter(Boolean).map((l, j) => <li key={j}>{paragrafo(l)}</li>)}</ul>
+    : <p key={i}>{paragrafo(par)}</p>));
+
+  if (!grifo) return <div className="comentario">{corpo}</div>;
+  return <CaixaGrifo className="comentario" aoGrifar={grifo.aoGrifar}>{corpo}</CaixaGrifo>;
 }
 
 const FUNCIONAIS = new Set(['e', 'ou', 'de', 'da', 'do', 'das', 'dos', 'a', 'o', 'as', 'os', 'em', 'no', 'na',
@@ -40,17 +45,8 @@ function termosDosCriterios(pecas, texto) {
   return achados;
 }
 
-function destacar(par, alvos) {
+function faixasDosAlvos(par, alvos) {
   const baixo = par.toLowerCase();
-  const faixas = alvos.map((a) => [baixo.indexOf(a.toLowerCase()), a.length]).filter(([i]) => i >= 0)
+  return alvos.map((a) => [baixo.indexOf(a.toLowerCase()), a.length]).filter(([i]) => i >= 0)
     .map(([i, n]) => [i, i + n]).sort((a, b) => a[0] - b[0]);
-  const saida = [];
-  let pos = 0;
-  faixas.forEach(([a, b], k) => {
-    if (a < pos) return;
-    saida.push(par.slice(pos, a), <b key={k} className="criterio">{par.slice(a, b)}</b>);
-    pos = b;
-  });
-  saida.push(par.slice(pos));
-  return saida;
 }

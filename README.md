@@ -7,6 +7,8 @@ Site para praticar questões discursivas de medicina, aula por aula, com a corre
 - **Provas:** a prova inteira ou as questões de cada aula. Questões de marcar permitem riscar alternativas.
 - **Revisar:** o que foi bem volta em 1, 3, 7, 16, 35 e 70 dias; o que foi mal volta no dia seguinte.
 - **Progresso:** média por matéria, nota em cada prova e um arquivo pronto para mandar à IA que você usa.
+- **Baixar:** provas antigas com gabarito, questões autorais com critérios, as respostas de quem estuda e o banco inteiro em JSON. Os arquivos de leitura abrem em qualquer navegador e imprimem em PDF.
+- **Entrada pela conta Google**, com o progresso guardado no servidor e sincronizado entre aparelhos.
 - **Busca** com `⌘K` ou `Ctrl K`, modo escuro e uso sem internet.
 
 ## Rodar

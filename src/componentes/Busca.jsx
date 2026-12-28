@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usar, ir } from '../App.jsx';
-import { focosDoBanco, nomeCurto, nomeProva, simples } from '../dados.js';
+import { focosDoBanco, garantirRespostas, nomeCurto, nomeProva, simples } from '../dados.js';
 
 // A resposta da busca vem em três blocos, do geral para o particular:
 // a aula onde o assunto mora, as nossas questões e o que já caiu em prova.
@@ -12,7 +12,8 @@ export default function Busca({ aoFechar }) {
   const entrada = useRef(null);
   const lista = useRef(null);
 
-  useEffect(() => { entrada.current?.focus(); if (!provas) pedirProvas().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [, setProntas] = useState(false);
+  useEffect(() => { entrada.current?.focus(); if (!provas) pedirProvas().catch(() => {}); garantirRespostas().then(setProntas); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSel(0); setAbertos({}); }, [t]);
 
   const termos = useMemo(() => simples(t).split(/\s+/).filter((x) => x.length > 1), [t]);

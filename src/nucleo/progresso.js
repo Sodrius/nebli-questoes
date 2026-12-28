@@ -13,6 +13,7 @@ export function vazio() {
     blocos: [],     // histórico de blocos
     anotacoes: {},  // chave do item -> texto livre do aluno
     grifos: {},     // chave -> trechos que o aluno grifou
+    avaliacoes: {}, // chave -> { estrelas, comentario, em }
     atualizadoEm: null,
   };
 }
@@ -118,6 +119,30 @@ export function anotar(prog, chave, texto) {
   return p;
 }
 
+// "Quero refazer como se fosse a primeira vez": apaga as tentativas desta pergunta.
+// A anotação, o grifo e a avaliação continuam.
+export function esquecer(prog, chave, onde = 'itens') {
+  const p = { ...prog, [onde]: { ...prog[onde] } };
+  delete p[onde][chave];
+  p.atualizadoEm = new Date().toISOString();
+  return p;
+}
+
+/* ---------------- o que o aluno acha da questão ---------------- */
+
+// Estrelas de 1 a 5 e um comentário livre. Serve para melhorarmos as questões ano a ano.
+export function avaliar(prog, chave, { estrelas, comentario }) {
+  const p = { ...prog, avaliacoes: { ...(prog.avaliacoes || {}) } };
+  const a = { ...(p.avaliacoes[chave] || {}) };
+  if (estrelas !== undefined) a.estrelas = estrelas;
+  if (comentario !== undefined) a.comentario = comentario;
+  a.em = new Date().toISOString();
+  if (!a.estrelas && !a.comentario?.trim()) delete p.avaliacoes[chave];
+  else p.avaliacoes[chave] = a;
+  p.atualizadoEm = new Date().toISOString();
+  return p;
+}
+
 /* ---------------- bônus ---------------- */
 
 export function registrarBonus(prog, bonus, acertou) {
@@ -164,7 +189,7 @@ export function registrarBloco(prog, resumo) {
 
 export function estatisticas(prog, banco) {
   const feitos = Object.entries(prog.itens).filter(([, r]) => r.tentativas?.length);
-  const notas = feitos.map(([, r]) => r.ultimaNota).filter((n) => n != null);
+  const notas = feitos.map(([, r]) => notaBase(r)).filter((n) => n != null);
   const media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
   const h = hoje();
   const paraHoje =
@@ -187,12 +212,47 @@ export function estatisticas(prog, banco) {
     paraHoje,
     sequencia,
     marcados: Object.values(prog.itens).filter((r) => r.marcado).length,
-    fracos: feitos.filter(([, r]) => r.ultimaNota < 70).length,
+    fracos: feitos.filter(([, r]) => notaBase(r) < 70).length,
     tentativas: feitos.reduce((s, [, r]) => s + (r.tentativas?.length || 0), 0),
     minutos: Math.round((prog.blocos || []).reduce((s, b) => s + (b.segundos || 0), 0) / 60),
     provasFeitas: Object.keys(prog.provas || {}).length,
     blocos: (prog.blocos || []).length,
   };
+}
+
+const mediaDe = (l) => (l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null);
+
+// A nota que conta nas estatísticas é a da PRIMEIRA tentativa: refazer serve para aprender,
+// não para melhorar o número. As outras aparecem no histórico e na tela de revisão.
+export function notaBase(r) {
+  if (!r) return null;
+  const primeira = r.tentativas?.find((t) => t.nota != null);
+  return primeira ? primeira.nota : (r.tentativas?.length ? r.ultimaNota : null);
+}
+export const vezes = (r) => r?.tentativas?.length || 0;
+
+// Nota e tempo de um conjunto de perguntas. `nota` usa a última resposta de cada uma;
+// `tempo` é o que se levou para responder, antes de ver a correção (respostas antigas sem tempo ficam de fora).
+export function medir(prog, itens, dias = null) {
+  const feitos = itens.map((i) => prog.itens[i.chave]).filter((r) => (dias == null ? r?.tentativas?.length : desde(r, dias)));
+  const tempos = feitos.map((r) => r.tentativas.find((t) => t.segundos > 0)?.segundos).filter(Boolean);
+  const refeitos = feitos.filter((r) => r.tentativas.length > 1);
+  return {
+    feitas: feitos.length, total: itens.length,
+    nota: mediaDe(feitos.map(notaBase).filter((n) => n != null)),
+    ultima: mediaDe(feitos.map((r) => r.ultimaNota).filter((n) => n != null)),
+    tempo: mediaDe(tempos), comTempo: tempos.length,
+    refeitas: refeitos.length,
+    antes: mediaDe(refeitos.map((r) => r.tentativas[0].nota)), depois: mediaDe(refeitos.map((r) => r.ultimaNota)),
+  };
+}
+
+// 45 s · 3 min 20 s · 1 h 05 min
+export function duracao(s) {
+  if (s == null) return '—';
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
+  return `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')} min`;
 }
 
 export function temasFracos(prog, limite = 12) {
@@ -261,6 +321,7 @@ export function juntar(a, b) {
   o.blocos.forEach((x) => { if (!vistos.has(x.em || x.data + x.descricao)) r.blocos.push(x); });
   r.blocos.sort((x, y) => (x.em || x.data).localeCompare(y.em || y.data));
   r.anotacoes = { ...o.anotacoes, ...r.anotacoes };
+  r.avaliacoes = { ...(o.avaliacoes || {}), ...(r.avaliacoes || {}) };
   r.grifos = { ...o.grifos, ...r.grifos };
   return r;
 }
@@ -331,6 +392,31 @@ export function provasDaFaixa(prog, provas, faixa) {
     const d = diasDesde(r.ultimaEm);
     return d != null && d >= f.min;
   });
+}
+
+// Linha do tempo das tentativas, uma por vez respondida, da mais recente para a mais antiga.
+// Entram as perguntas das aulas e as de prova, com a tentativa numerada (1ª, 2ª…).
+export function tentativas(prog, banco, provas = []) {
+  const saida = [];
+  banco.itens.forEach((i) => {
+    const r = prog.itens[i.chave];
+    (r?.tentativas || []).forEach((t, k) => saida.push({
+      tipo: 'item', chave: i.chave, item: i, vez: k + 1, de: r.tentativas.length,
+      nota: t.nota, segundos: t.segundos, data: t.data, em: t.em || t.data,
+      titulo: i.pergunta, onde: `${i.questao.aula.titulo} · questão ${i.questao.numero}${i.letra || ''}`,
+      materia: i.questao.aula.disciplina, ir: `montar?caso=${i.questao.aula.chave}::${i.questao.id}`,
+    }));
+  });
+  provas.forEach((q) => {
+    const r = prog.provas?.[q.id];
+    (r?.tentativas || []).forEach((t, k) => saida.push({
+      tipo: 'prova', chave: q.id, questao: q, vez: k + 1, de: r.tentativas.length,
+      nota: Math.round(t.nota), segundos: t.segundos, data: t.data, em: t.em || t.data,
+      titulo: q.enunciadoTexto, onde: `${q.prova} de ${q.ano}, questão ${q.numero}`,
+      materia: q.disciplina, ir: `prova?q=${q.id}`,
+    }));
+  });
+  return saida.sort((a, b) => String(b.em).localeCompare(String(a.em)));
 }
 
 // Ordena o que vai voltar: primeiro o mais atrasado e o que você foi pior.

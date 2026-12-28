@@ -33,8 +33,11 @@ export default function Desempenho() {
 
   return (
     <section className="faixa"><div className="dentro estreito">
+      <Numeros banco={banco} prog={prog} />
       <h2 style={{ marginBottom: 18 }}>Por matéria</h2>
       <PorMateria banco={banco} prog={prog} provas={provas} />
+
+      <PorAula banco={banco} prog={prog} />
 
       {feitas.length > 0 && (
         <>
@@ -63,5 +66,43 @@ export default function Desempenho() {
         </div>
       </div>
     </div></section>
+  );
+}
+
+function Numeros({ banco, prog }) {
+  const g = P.medir(prog, banco.itens);
+  const semana = P.medir(prog, banco.itens, 7);
+  if (!g.feitas) return null;
+  const cartoes = [
+    ['Nota geral', `${g.nota}%`, 'pela última resposta de cada pergunta'],
+    ['Últimos 7 dias', semana.nota == null ? '—' : `${semana.nota}%`, semana.feitas ? `${semana.feitas} ${semana.feitas === 1 ? 'pergunta' : 'perguntas'}` : 'nada respondido'],
+    ['Tempo por pergunta', P.duracao(g.tempo), g.tempo == null ? 'aparece a partir da próxima resposta' : 'em média, até corrigir'],
+    ['Respondidas', String(g.feitas), `de ${g.total}`],
+  ];
+  return (
+    <div style={{ marginBottom: 42 }}>
+      <div className="numeros">
+        {cartoes.map(([nome, valor, nota]) => <div key={nome} className="cartao"><span className="rotulo">{nome}</span><strong>{valor}</strong><small>{nota}</small></div>)}
+      </div>
+      {g.refeitas > 0 && <p className="discreto" style={{ margin: '14px 0 0' }}>Nas {g.refeitas} que você refez, a nota foi de {g.antes}% na primeira vez para {g.depois}% na última.</p>}
+    </div>
+  );
+}
+
+function PorAula({ banco, prog }) {
+  const linhas = banco.aulas.map((a) => ({ a, m: P.medir(prog, a.questoes.flatMap((q) => q.itens)) }))
+    .filter((x) => x.m.feitas).sort((x, y) => x.m.nota - y.m.nota);
+  if (!linhas.length) return null;
+  return (
+    <>
+      <h2 style={{ margin: '42px 0 14px' }}>Por aula</h2>
+      <div className="tabela-caixa"><table className="tabela">
+        <thead><tr><th>Aula</th><th>Nota</th><th>Tempo</th><th>Feitas</th></tr></thead>
+        <tbody>{linhas.map(({ a, m }) => (
+          <tr key={a.chave}><td style={{ color: 'var(--tinta)' }}>{a.titulo}</td><td><span className={'nota ' + corNota(m.nota)}>{m.nota}%</span></td>
+            <td>{P.duracao(m.tempo)}</td><td>{m.feitas} de {m.total}</td></tr>
+        ))}</tbody>
+      </table></div>
+    </>
   );
 }

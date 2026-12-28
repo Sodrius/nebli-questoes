@@ -2,6 +2,7 @@ import Blocos from './Blocos.jsx';
 import Voz from './Voz.jsx';
 import { juntarFala } from '../nucleo/ditado.js';
 import Alternativas from './Alternativas.jsx';
+import Avaliar from './Avaliar.jsx';
 import CorrecaoProva from './CorrecaoProva.jsx';
 import { valorDaQuestao, numeroBR, nomeCurto } from '../dados.js';
 
@@ -19,7 +20,7 @@ export default function QuestaoProva({ q, estado = {}, muda, grifo, rotulo }) {
       {q.contexto.length > 0 && <Blocos className="caso-texto contexto" blocos={q.contexto} grifo={grifo} />}
       <Blocos className="pergunta" blocos={q.enunciado} grifo={grifo} />
       {q.alternativas
-        ? <Alternativas q={q} estado={estado} muda={muda} />
+        ? <Alternativas q={q} estado={estado} muda={muda} grifo={grifo} />
         : (
           <>
             {!estado.aberta && <div style={{ marginTop: 12 }}><Voz aoTexto={(t) => muda((a) => ({ texto: juntarFala(a.texto, t) }))} /></div>}
@@ -31,7 +32,8 @@ export default function QuestaoProva({ q, estado = {}, muda, grifo, rotulo }) {
           ? <button className="bt cheio" disabled={objetiva && !estado.escolha} onClick={() => muda({ aberta: true })}>{q.alternativas ? 'Responder' : 'Corrigir agora'}</button>
           : <button className="bt fantasma p" onClick={() => muda({ aberta: false, marcas: null, ...(q.alternativas ? { escolha: null } : {}) })}>Responder de novo</button>}
       </div>
-      {estado.aberta && <CorrecaoProva q={q} estado={estado} aoMarcar={(marcas) => muda({ marcas })} />}
+      {estado.aberta && <CorrecaoProva q={q} estado={estado} aoMarcar={(marcas) => muda({ marcas })} grifo={grifo} />}
+      {estado.aberta && <Avaliar chave={'prova::' + q.id} />}
     </div>
   );
 }

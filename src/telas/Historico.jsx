@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { usar, ir } from '../App.jsx';
+import * as P from '../nucleo/progresso.js';
 import { rotuloItem, corNota } from '../dados.js';
 import Explicacao from '../componentes/Explicacao.jsx';
 
 const dia = (iso) => (iso ? iso.split('-').reverse().slice(0, 2).join('/') : '');
 
 export default function Historico({ aba }) {
-  const { banco, prog } = usar();
+  const { banco, prog, atualizar } = usar();
   const [busca, setBusca] = useState('');
   const [aberto, setAberto] = useState(null);
   const t = busca.trim().toLowerCase();
@@ -38,10 +39,18 @@ export default function Historico({ aba }) {
             {abre && (
               <div className="surge dobra">
                 {r && <><span className="rotulo">O que você escreveu</span><p style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{r.resposta || 'Em branco.'}</p></>}
-                {r?.tentativas?.length > 1 && <p className="discreto">{r.tentativas.map((x) => `${dia(x.data)}: ${x.nota}%`).join('   ·   ')}</p>}
+                {r?.tentativas?.length > 1 && <p className="discreto">{r.tentativas.map((x, k) => `${k + 1}ª em ${dia(x.data)}: ${x.nota}%`).join('   ·   ')}{' '}(nas estatísticas conta a primeira)</p>}
                 <span className="rotulo">Resposta comentada</span>
                 <Explicacao texto={i.comentario} pecas={i.pecas} />
-                <button className="bt p" style={{ marginTop: 12 }} onClick={() => ir(`montar?caso=${i.questao.aula.chave}::${i.questao.id}`)}>Refazer</button>
+                <div className="linha quebra" style={{ gap: 10, marginTop: 12 }}>
+                  <button className="bt p" onClick={() => ir(`montar?caso=${i.questao.aula.chave}::${i.questao.id}`)}>Refazer</button>
+                  {r?.tentativas?.length > 0 && (
+                    <button className="bt fantasma p" title="Volta a contar como não respondida"
+                      onClick={() => { if (confirm('Marcar como não respondida? As suas respostas e notas desta pergunta são apagadas.')) atualizar((p) => P.esquecer(p, i.chave, 'itens')); }}>
+                      Marcar como não respondida
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>

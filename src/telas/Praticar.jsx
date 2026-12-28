@@ -78,19 +78,28 @@ export default function Praticar() {
               <div className="linha espaco quebra" style={{ gap: 14, marginBottom: 20 }}>
                 <h1>{aula.titulo}</h1>
               </div>
+              {aula.artigos?.[0] && (
+                <a className="leitura-topo" href={aula.artigos[0].url} target="_blank" rel="noreferrer">
+                  <span className="rotulo">Leia antes</span>
+                  <strong>{aula.artigos[0].titulo}</strong>
+                  {aula.artigos[0].foco && <small>{aula.artigos[0].foco}</small>}
+                </a>
+              )}
               {aula.questoes.length > 0 && (
-                <div className="secao-cab"><h2>Questões da aula</h2>
-                  <button className="bt cheio p" onClick={() => fazer(aula.questoes.flatMap((q) => q.itens), `Aula ${aula.n} · ${aula.titulo}`)}>Fazer todas</button></div>
+                <div className="secao-cab">
+                  <h2>Casos da aula</h2>
+                  <button className="bt cheio p" onClick={() => fazer(aula.questoes.flatMap((q) => q.itens), `Aula ${aula.n} · ${aula.titulo}`)}>Fazer os {aula.questoes.length} casos</button></div>
               )}
               {aula.questoes.map((q, k) => {
                 const x = medir(prog, q.itens);
                 return (
                   <button key={q.id} className="questao-carta" onClick={() => fazer(q.itens, rotuloCaso(aula, q))}>
                     <span className="linha espaco">
-                      <strong>Questão {q.numero || k + 1}</strong>
+                      <strong>Caso {q.numero || k + 1}</strong>
                       {x.media != null && <span className={'nota ' + corNota(x.media)}>{x.media}%</span>}
                     </span>
                     <span className="questao-trecho">{q.caso.replace(/\s+/g, ' ')}</span>
+                    {q.condicao && <span className="selo-real">{q.condicao}</span>}
                   </button>
                 );
               })}
@@ -103,7 +112,7 @@ export default function Praticar() {
                   <div className="secao-cab"><h2>Questões de provas antigas</h2>
                     <span className="linha">
                       {notaProva.media != null && <span className={'nota ' + corNota(notaProva.media)}>{notaProva.media}%</span>}
-                      <a className="bt cheio p" href={`#/prova?aula=${aula.chave}`}>Fazer todas</a>
+                      <a className="bt cheio p" href={`#/prova?aula=${aula.chave}`}>Fazer as {deProva.length}</a>
                     </span></div>
                   {(todas ? deProva : deProva.slice(0, 5)).map((q) => {
                     const n = prog.provas?.[q.id]?.ultimaNota;
@@ -119,11 +128,6 @@ export default function Praticar() {
                   })}
                   {deProva.length > 5 && <button className="link" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Mostrar as ${deProva.length}`}</button>}
                 </>
-              )}
-              {aula.deck && <div className="leitura"><span className="rotulo">No deck NEBLI</span><span>{aula.deck}</span></div>}
-              {aula.artigos?.[0] && (
-                <div className="leitura"><span className="rotulo">Leitura sugerida</span>
-                  <a href={aula.artigos[0].url} target="_blank" rel="noreferrer">{aula.artigos[0].titulo}</a></div>
               )}
             </div>
           </div>

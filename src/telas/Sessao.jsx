@@ -3,13 +3,21 @@ import { usar, ir } from '../App.jsx';
 import * as P from '../nucleo/progresso.js';
 import Voz from '../componentes/Voz.jsx';
 import { juntarFala } from '../nucleo/ditado.js';
-import Grifavel from '../componentes/Grifavel.jsx';
+import Grifavel, { CaixaGrifo, Marcado } from '../componentes/Grifavel.jsx';
+import Priming from '../componentes/Priming.jsx';
 import Explicacao from '../componentes/Explicacao.jsx';
 import { Figura } from '../componentes/Blocos.jsx';
-import { corNota } from '../dados.js';
+import Avaliar from '../componentes/Avaliar.jsx';
+import { corNota, numeroBR, pontosDoItem, garantirRespostas } from '../dados.js';
 
 export default function Sessao() {
   const { banco, prog, atualizar, sessao, setSessao, repo } = usar();
+  const [pulouPriming, setPulouPriming] = useState({});
+  const [casoAberto, setCasoAberto] = useState(false);
+  const [temResposta, setTemResposta] = useState(true);
+  useEffect(() => { garantirRespostas().then(() => setTemResposta(true)); }, []);
+  // dica de uso só enquanto a pessoa ainda não corrigiu nada no site
+  const primeiraVez = Object.keys(prog?.respostas || {}).every((k) => !prog.respostas[k]?.conferido);
   const [fase, setFase] = useState('itens');
   const [agora, setAgora] = useState(Date.now());
   const gravados = useRef({});
@@ -27,21 +35,37 @@ export default function Sessao() {
     return () => clearInterval(t);
   }, [sessao?.tempo]);
 
-  // marca quanto tempo você ficou em cada item
+  // Tempo de resposta: corre até corrigir e para com a aba escondida ou depois de 5 minutos sem mexer.
+  const chaveAtual = sessao?.chaves[Math.min(sessao.atual, sessao.chaves.length - 1)];
+  const conferida = Boolean(sessao?.respostas[chaveAtual]?.conferido);
+  const relogio = useRef({ chave: null, s: 0 });
+  const [, bater] = useState(0);
+  if (relogio.current.chave !== chaveAtual) relogio.current = { chave: chaveAtual, s: sessao?.respostas[chaveAtual]?.segundos || 0 };
   useEffect(() => {
-    if (!sessao) return;
-    const entrou = Date.now();
-    const chave = sessao.chaves[Math.min(sessao.atual, sessao.chaves.length - 1)];
-    return () => {
-      const gasto = Math.round((Date.now() - entrou) / 1000);
-      setSessao((s) => {
-        if (!s) return s;
-        const r = s.respostas[chave] || {};
-        return { ...s, respostas: { ...s.respostas, [chave]: { ...r, segundos: (r.segundos || 0) + gasto } } };
-      });
+    if (!chaveAtual || conferida) return;
+    let antes = Date.now(), mexeu = Date.now();
+    const sinal = () => { mexeu = Date.now(); };
+    const eventos = ['keydown', 'pointerdown', 'pointermove', 'scroll', 'input'];
+    eventos.forEach((e) => window.addEventListener(e, sinal, { passive: true, capture: true }));
+    const guardar = () => {
+      const { chave, s } = relogio.current;
+      if (chave === chaveAtual) setSessao((x) => (x && !x.encerrado && !x.respostas[chave]?.conferido ? { ...x, respostas: { ...x.respostas, [chave]: { ...x.respostas[chave], segundos: Math.round(s) } } } : x));
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessao?.atual]);
+    const t = setInterval(() => {
+      const agora = Date.now(), passou = (agora - antes) / 1000;
+      antes = agora;
+      if (document.visibilityState !== 'visible' || agora - mexeu > 300000 || passou > 5) return;
+      relogio.current.s += passou;
+      bater((n) => n + 1);
+    }, 1000);
+    window.addEventListener('pagehide', guardar);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('pagehide', guardar);
+      eventos.forEach((e) => window.removeEventListener(e, sinal, { capture: true }));
+      guardar();
+    };
+  }, [chaveAtual, conferida, setSessao]);
 
   if (!sessao || !itens.length) return null;
 
@@ -58,10 +82,10 @@ export default function Sessao() {
   }
 
   const nota = (marcas) => P.notaDoItem(item, marcas);
+  const tempoAgora = () => (r.conferido ? r.segundos || 0 : Math.max(1, Math.round(relogio.current.s)));
 
   function conferir() {
-    const marcas = r.marcas || Object.fromEntries(item.pecas.map((_, i) => [i, 0]));
-    atualizarResposta({ conferido: true, marcas });
+    atualizarResposta({ conferido: true, marcas: r.marcas || {}, segundos: tempoAgora() });
   }
 
   function marcarPeca(i, valor) {
@@ -69,7 +93,7 @@ export default function Sessao() {
   }
 
   function marcarTodas(valor) {
-    atualizarResposta({ conferido: true, marcas: Object.fromEntries(item.pecas.map((_, i) => [i, valor])) });
+    atualizarResposta({ conferido: true, segundos: tempoAgora(), marcas: Object.fromEntries(item.pecas.map((_, i) => [i, valor])) });
   }
 
   function gravarItem(it, resp) {
@@ -93,11 +117,11 @@ export default function Sessao() {
 
   function salvarEIr(destino) {
     gravarItem(item, r);
-    setSessao({ ...sessao, atual: destino, respostas: { ...sessao.respostas, [item.chave]: r } });
+    setSessao({ ...sessao, atual: destino, respostas: { ...sessao.respostas, [item.chave]: { ...r, segundos: tempoAgora() } } });
   }
 
   function corrigirTudo() {
-    const respostas = { ...sessao.respostas };
+    const respostas = { ...sessao.respostas, [item.chave]: { ...r, segundos: tempoAgora() } };
     itens.forEach((it) => {
       const resp = respostas[it.chave] || {};
       respostas[it.chave] = {
@@ -181,15 +205,49 @@ export default function Sessao() {
       </div></nav>
 
       <section className="faixa"><div className="dentro"><div className="sessao tres">
-        <section className="cartao painel-caso">
+        <section className={'cartao painel-caso' + (casoAberto ? ' aberto' : '')}>
           <span className="rotulo">Caso clínico</span>
+          {caso.caso_fonte?.url && (
+            <p className="fonte-caso" title={caso.caso_fonte.titulo}>
+              <span className="pilula-caso">caso real adaptado</span>
+              <a href={caso.caso_fonte.url} target="_blank" rel="noreferrer">{revista(caso.caso_fonte.titulo)}</a>
+            </p>
+          )}
           <Grifavel className="caso-texto" texto={caso.caso} {...grifo(chaveCaso)} />
-          {caso.figuras?.map((f) => <Figura key={f.f} arquivo={f.f} legenda={f.legenda} fonte={f.fonte} pasta={f.pasta} />)}
+          {caso.exames?.length > 0 && (
+            <CaixaGrifo className="exames" aoGrifar={grifo(chaveCaso).aoGrifar}>
+              {caso.exames.map((bloco) => (
+                <div key={bloco.titulo} className="exame-bloco">
+                  <h4>{bloco.titulo}</h4>
+                  {bloco.linhas.map((l) => {
+                    // achado descritivo longo não cabe em coluna: a linha vira bloco
+                    const longa = String(l[1]).length > 30 || String(l[2]).length > 30;
+                    const g = grifo(chaveCaso);
+                    const M = (t) => <Marcado texto={String(t)} grifos={g.grifos} aoApagar={g.aoApagar} />;
+                    return (
+                      <div key={l[0]} className={'exame-linha' + (l[3] === 'alterado' ? ' fora' : '') + (longa ? ' longa' : '')}>
+                        <span className="exame-nome">{M(l[0])}</span>
+                        <span className="exame-valor">{M(l[1])}</span>
+                        <span className="exame-ref">{M(l[2])}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </CaixaGrifo>
+          )}
+          {caso.figuras?.map((f) => <Figura key={f.f} arquivo={f.f} legenda={f.legenda} fonte={f.fonte} pasta={f.pasta} comLegenda />)}
+          <button className="caso-abrir" onClick={() => setCasoAberto((v) => !v)}>
+            {casoAberto ? 'Recolher o caso' : 'Ver o caso inteiro'}
+          </button>
         </section>
 
         <section className="coluna" style={{ gap: 14 }}>
           <div className="cartao">
             <span className="rotulo">Questão {caso.numero || nCaso}{item.letra || ''}</span>
+            {item.priming?.length > 0 && !r.conferido && !pulouPriming[item.chave] ? (
+              <Priming itens={item.priming} aoFechar={() => setPulouPriming((p) => ({ ...p, [item.chave]: true }))} />
+            ) : null}
             <Grifavel key={item.chave} className="pergunta" texto={item.pergunta} {...grifo(item.chave)} />
             {item.figuras?.map((f) => <Figura key={f.f} arquivo={f.f} legenda={f.legenda} fonte={f.fonte} pasta={f.pasta} />)}
             <div style={{ marginTop: 14 }}>
@@ -210,25 +268,26 @@ export default function Sessao() {
           {r.conferido && (
             <>
               <div className="cartao surge">
-                {item.modelo && <><span className="rotulo">Resposta modelo</span><div className="resposta-modelo"><Explicacao texto={item.modelo} /></div></>}
+                {item.modelo && <><span className="rotulo">Resposta modelo</span><div className="resposta-modelo"><Explicacao texto={item.modelo} grifo={grifo(item.chave + '::modelo')} /></div></>}
                 <span className="rotulo">{item.modelo ? 'Explicação' : 'Resposta comentada'}</span>
-                <Explicacao texto={item.comentario} pecas={item.pecas} />
-                {item.figurasResposta?.map((f) => <Figura key={f.f} arquivo={f.f} legenda={f.legenda} fonte={f.fonte} pasta={f.pasta} />)}
+                <Explicacao texto={item.comentario} pecas={item.pecas} grifo={grifo(item.chave + '::comentario')} />
+                {item.figurasResposta?.map((f) => <Figura key={f.f} arquivo={f.f} alt={f.legenda} fonte={f.fonte} pasta={f.pasta} />)}
+                <Avaliar chave={item.chave} />
               </div>
               <div className="cartao surge">
                 <div className="linha espaco quebra" style={{ gap: 10, marginBottom: 4 }}>
                   <span className="rotulo">Critérios de correção</span>
-                  <span className={'nota ' + corNota(nota(r.marcas))}>{nota(r.marcas)}%</span>
+                  <span className={'nota ' + corNota(nota(r.marcas))}>{numeroBR(pontosDoItem(item, r.marcas))} de {item.valor.toFixed(1).replace('.', ',')}</span>
                 </div>
                 {item.pecas.map((p, i) => {
-                  const m = r.marcas?.[i] ?? 0;
+                  const m = r.marcas?.[i] ?? null;   // começa sem marca: a pessoa decide cada critério
                   return (
                     <div key={i} className="criterio-linha">
                       <div className="crescer">
                         <span>{p.cheio}</span>
                         {aula.padrao >= 2 && p.meio && <small>Metade: {p.meio}</small>}
                       </div>
-                      <span className="crit-valor">{(p.pontos / item.total).toFixed(2).replace(/0$/, '').replace('.', ',')}</span>
+                      <span className="crit-valor">{numeroBR(p.valor)}</span>
                       <div className="peca-bts" role="group" aria-label="Quanto você ganhou neste critério">
                         <button className={m === 1 ? 'on-verde' : ''} onClick={() => marcarPeca(i, 1)}>Sim</button>
                         {(p.meio || !(aula.padrao >= 2)) && <button className={m === 0.5 ? 'on-ambar' : ''} onClick={() => marcarPeca(i, 0.5)}>Metade</button>}
@@ -256,21 +315,63 @@ export default function Sessao() {
               </div>
             ))}
           </div>
+          <Placar itens={itens} aula={aula} tempo={tempoAgora()} corrida={r.conferido} />
           <div>
             <span className="rotulo">Minha anotação</span>
             <textarea key={item.chave} className="campo" style={{ minHeight: 90, marginTop: 8, fontSize: 14 }}
               defaultValue={prog.anotacoes?.[item.chave] || ''} onBlur={(e) => atualizar((p) => P.anotar(p, item.chave, e.target.value))} />
           </div>
           {registro?.vezes > 0 && <div><span className="rotulo">Última vez</span><p style={{ margin: '6px 0 0' }}>{registro.ultimaNota}% em {registro.ultimaEm?.split('-').reverse().join('/')}</p></div>}
-          {r.conferido && item.provas?.length > 0 && (
-            <div className="ligacoes"><span className="rotulo">Assunto parecido em prova</span>
+          {item.provas?.length > 0 && (
+            <div className="ligacoes"><span className="rotulo">Agrega neste assunto</span>
               {item.provas.map((q) => <a key={q.id} href={`#/prova?q=${q.id}`}>{q.texto}<small>{q.prova} de {q.ano}, questão {q.numero}</small></a>)}
             </div>
           )}
-          {aula.artigos?.[0] && <div className="ligacoes"><span className="rotulo">Leitura sugerida</span><a href={aula.artigos[0].url} target="_blank" rel="noreferrer">{aula.artigos[0].titulo}</a></div>}
         </aside>
       </div></div></section>
     </>
+  );
+}
+
+// Da citação inteira sobra o que identifica a fonte numa linha: revista e ano.
+function revista(titulo = '') {
+  const m = titulo.match(/\.\s*([A-Za-zÀ-ÿ&'’\s]+)\.?\s*(\d{4})[;:]/);
+  if (m) return `${m[1].trim()}, ${m[2]}`;
+  const ano = titulo.match(/(19|20)\d{2}/);
+  return ano ? `relato publicado, ${ano[0]}` : 'ver o relato original';
+}
+
+// Nota e tempo ao lado da questão. Junta o que já está salvo com o que acabou de ser corrigido nesta sessão.
+function Placar({ itens, aula, tempo, corrida }) {
+  // O relógio corre sempre; o número fica tampado até alguém pedir para ver.
+  const [verTempo, setVerTempo] = useState(false);
+  const { banco, prog, sessao } = usar();
+  const vivo = { itens: { ...prog.itens } };
+  itens.forEach((it) => {
+    const x = sessao.respostas[it.chave];
+    if (!x?.conferido || !x.marcas) return;
+    vivo.itens[it.chave] = { ultimaNota: P.notaDoItem(it, x.marcas), tentativas: [{ segundos: x.segundos || 0 }] };
+  });
+  const daAula = P.medir(vivo, aula.questoes.flatMap((q) => q.itens));
+  const geral = P.medir(vivo, banco.itens);
+  const Nota = ({ v }) => (v == null ? <b>—</b> : <b className={'nota ' + corNota(v)}>{v}%</b>);
+  return (
+    <div>
+      <span className="rotulo">Meu desempenho</span>
+      <dl className="placar">
+        <div><dt>Nota nesta aula<small>{daAula.feitas} de {daAula.total} respondidas</small></dt><dd><Nota v={daAula.nota} /></dd></div>
+        <div><dt>Nota geral<small>{geral.feitas} {geral.feitas === 1 ? 'respondida' : 'respondidas'}</small></dt><dd><Nota v={geral.nota} /></dd></div>
+        <div><dt>{corrida ? 'Tempo desta resposta' : 'Tempo nesta pergunta'}</dt>
+          <dd>
+            <button className={'tempo-tampado' + (verTempo ? ' aberto' : '')} onClick={() => setVerTempo((v) => !v)}
+              title={verTempo ? 'Esconder o tempo' : 'Mostrar o tempo (ele continua contando)'}>
+              <b>{verTempo ? `${Math.floor(tempo / 60)}:${String(tempo % 60).padStart(2, '0')}` : '• •'}</b>
+            </button>
+          </dd>
+        </div>
+        <div><dt>Tempo médio por pergunta</dt><dd><b>{P.duracao(geral.tempo)}</b></dd></div>
+      </dl>
+    </div>
   );
 }
 

@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useState, createContext, useContext, useCallback, useRef } from 'react';
+import { useEffect, useMemo, useState, createContext, useContext, useCallback, useRef, lazy, Suspense } from 'react';
 import { carregarBanco, carregarProvas } from './dados.js';
 import * as P from './nucleo/progresso.js';
 import * as A from './nucleo/armazenamento.js';
 import { sairDaConta, servico, usuarioDaConta } from './nucleo/conta.js';
 import Entrada from './telas/Entrada.jsx';
 import Inicio from './telas/Inicio.jsx';
-import Praticar from './telas/Praticar.jsx';
-import Revisar from './telas/Revisar.jsx';
-import Progresso from './telas/Progresso.jsx';
-import Sessao from './telas/Sessao.jsx';
-import Relatorio from './telas/Relatorio.jsx';
-import Provas from './telas/Provas.jsx';
-import Prova from './telas/Prova.jsx';
-import Acompanhar from './telas/Acompanhar.jsx';
-import Ajustes from './telas/Ajustes.jsx';
+const Praticar = lazy(() => import('./telas/Praticar.jsx'));
+const Revisar = lazy(() => import('./telas/Revisar.jsx'));
+const Progresso = lazy(() => import('./telas/Progresso.jsx'));
+const Sessao = lazy(() => import('./telas/Sessao.jsx'));
+const Relatorio = lazy(() => import('./telas/Relatorio.jsx'));
+const Provas = lazy(() => import('./telas/Provas.jsx'));
+const Prova = lazy(() => import('./telas/Prova.jsx'));
+const Acompanhar = lazy(() => import('./telas/Acompanhar.jsx'));
+const Ajustes = lazy(() => import('./telas/Ajustes.jsx'));
+const Baixar = lazy(() => import('./telas/Baixar.jsx'));
 import Busca from './componentes/Busca.jsx';
 import BotaoTema from './componentes/BotaoTema.jsx';
 
@@ -31,6 +32,13 @@ export function ir(caminho) {
 }
 
 const CHAVE_SESSAO = 'nebli-sessao-v2';
+const CHAVE_BARRA = 'nebli-barra';
+
+// Onde fica o menu: 'lado' (coluna à esquerda) ou 'topo'. Ajustável nas configurações.
+// Enquanto se responde uma questão, o menu vai sempre para cima, para sobrar largura.
+export function lerBarra() {
+  try { return localStorage.getItem(CHAVE_BARRA) === 'topo' ? 'topo' : 'lado'; } catch { return 'lado'; }
+}
 
 export default function App() {
   const [banco, setBanco] = useState(null);
@@ -40,6 +48,8 @@ export default function App() {
   const [usuario, setUsuario] = useState(() => A.lerUsuarioAtual());
   const [prog, setProg] = useState(null);
   const [rota, setRota] = useState(rotaAtual);
+  const [barra, setBarraBruta] = useState(lerBarra);
+  const setBarra = useCallback((v) => { try { localStorage.setItem(CHAVE_BARRA, v); } catch { /* só não lembra */ } setBarraBruta(v); }, []);
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [sincronia, setSincronia] = useState('ok');
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -81,6 +91,7 @@ export default function App() {
       const novo = typeof fn === 'function' ? fn(anterior) : fn;
       clearTimeout(salvarRef.current);
       pendente.current = novo;
+      repo?.salvarLocal?.(novo);          // no aparelho, na hora; no servidor, com respiro
       salvarRef.current = setTimeout(() => {
         pendente.current = null;
         if (!repo) return;
@@ -89,7 +100,7 @@ export default function App() {
           setSincronia('ok');
           if (r && r !== novo) setProg((agora) => (agora === novo ? r : P.juntar(JSON.parse(JSON.stringify(agora)), r)));   // veio coisa de outro aparelho
         }).catch(() => setSincronia('erro'));
-      }, 350);
+      }, 2000);
       return novo;
     });
   }, [repo]);
@@ -140,20 +151,35 @@ export default function App() {
     return d.questoes;
   }, [provas]);
 
-  // voltou do Google, ou a conta já estava ligada: confirma quem é e o papel, que o servidor decide
+  // A conta é obrigatória quando há servidor: o progresso tem de acompanhar a pessoa em qualquer aparelho.
+  // Perfil só deste navegador vale apenas enquanto não houver servidor de contas configurado.
   useEffect(() => {
     usuarioDaConta().then((u) => {
-      if (u) setUsuario((antes) => (antes?.id === u.id && antes.papel === u.papel && antes.nome === u.nome ? antes : A.gravarUsuarioAtual(u)));
-      else if (navigator.onLine) servico().then((s) => { if (s) setUsuario((antes) => (antes?.modo === 'conta' ? A.gravarUsuarioAtual(null) : antes)); });
+      if (u) { setUsuario((antes) => (antes?.id === u.id && antes.papel === u.papel && antes.nome === u.nome ? antes : A.gravarUsuarioAtual(u))); return; }
+      if (!navigator.onLine) return;
+      servico().then((s) => {
+        if (!s) return;
+        setUsuario((antes) => (antes && (antes.modo === 'conta' || s.email) ? A.gravarUsuarioAtual(null) : antes));
+      });
     }).catch(() => {});
+  }, []);
+
+  // Quando o site fica ocioso, puxa o código das outras telas: a primeira visita a cada uma abre na hora.
+  useEffect(() => {
+    const puxar = () => {
+      import('./telas/Praticar.jsx'); import('./telas/Revisar.jsx'); import('./telas/Sessao.jsx');
+      import('./telas/Provas.jsx'); import('./telas/Progresso.jsx');
+    };
+    const t = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(puxar, { timeout: 4000 }) : puxar()), 1200);
+    return () => clearTimeout(t);
   }, []);
 
   const entrar = useCallback((u) => { A.gravarUsuarioAtual(u); setUsuario(u); ir('inicio'); }, []);
   const sair = useCallback(() => { sairDaConta(); A.gravarUsuarioAtual(null); setUsuario(null); setSessao(null); ir('inicio'); }, [setSessao]);
 
   const valor = useMemo(
-    () => ({ banco, prog, atualizar, setProg, sessao, setSessao, rota, usuario, entrar, sair, repo, provas, casosProva, pedirProvas, sincronia }),
-    [banco, prog, atualizar, sessao, setSessao, rota, usuario, entrar, sair, repo, provas, casosProva, pedirProvas, sincronia]
+    () => ({ banco, prog, atualizar, setProg, sessao, setSessao, rota, usuario, entrar, sair, repo, provas, casosProva, pedirProvas, sincronia, barra, setBarra }),
+    [banco, prog, atualizar, sessao, setSessao, rota, usuario, entrar, sair, repo, provas, casosProva, pedirProvas, sincronia, barra, setBarra]
   );
 
   if (erro) {
@@ -166,7 +192,7 @@ export default function App() {
     return (
       <Ctx.Provider value={valor}>
         <div className="app">
-          <Topo rota={rota} prog={null} usuario={null} />
+          <Barra lado={false} rota={rota} usuario={null} />
           <main className="conteudo">{!usuario ? <Entrada /> : <div className="carregando"><div className="girando" /><span>Abrindo o seu histórico…</span></div>}</main>
         </div>
       </Ctx.Provider>
@@ -178,60 +204,84 @@ export default function App() {
     sessao: Sessao, relatorio: Relatorio, revisar: Revisar,
     provas: Provas, prova: Prova,
     progresso: Progresso, desempenho: Progresso, historico: Progresso,
-    acompanhar: Acompanhar, ajustes: Ajustes, entrada: Entrada,
+    acompanhar: Acompanhar, ajustes: Ajustes, baixar: Baixar, entrada: Entrada,
   };
   const Tela = telas[rota.caminho] || Inicio;
 
+  const respondendo = ['sessao', 'prova'].includes(rota.caminho);
+  const lado = barra === 'lado' && !respondendo;
+
   return (
     <Ctx.Provider value={valor}>
-      <div className="app">
-        <Topo rota={rota} prog={prog} usuario={usuario} onBusca={() => setBuscaAberta(true)} sincronia={sincronia} />
-        {!online && <div className="sem-rede">Sem internet. Suas respostas continuam sendo salvas neste aparelho.</div>}
-        <main className="conteudo"><Tela key={rota.caminho + (rota.params.get('aula') || '')} /></main>
+      <div className={'app' + (lado ? ' com-lado' : '')}>
+        <Barra lado={lado} rota={rota} usuario={usuario} onBusca={() => setBuscaAberta(true)} sincronia={sincronia} />
+        <div className="corpo">
+          {!online && <div className="sem-rede">Sem internet. Suas respostas continuam sendo salvas neste aparelho.</div>}
+          <main className="conteudo">
+            <Suspense fallback={<div className="carregando"><div className="girando" /></div>}>
+              <div className="pagina" key={rota.caminho + (rota.params.get('aula') || '')}><Tela /></div>
+            </Suspense>
+          </main>
+        </div>
         {buscaAberta && <Busca aoFechar={() => setBuscaAberta(false)} />}
       </div>
     </Ctx.Provider>
   );
 }
 
-function Topo({ rota, prog, usuario, onBusca, sincronia }) {
-  const st = prog ? P.estatisticas(prog, null) : null;
-  const itens = [
-    ['montar', 'Praticar'],
-    ['revisar', 'Revisar'],
-    ['provas', 'Provas'],
-    ['progresso', 'Progresso'],
-  ];
+const ITENS = [
+  ['inicio', 'Início', 'M4 11l8-7 8 7M6 10v10h12V10'],
+  ['montar', 'Praticar', 'M3 5h18M3 12h18M3 19h12'],
+  ['provas', 'Provas', 'M6 3h9l4 4v14H6zM14 3v5h5'],
+  ['revisar', 'Revisar', 'M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4'],
+  ['progresso', 'Progresso', 'M4 20V9M10 20V4M16 20v-7M22 20H2'],
+];
+const ativa = (rota, c) => rota.caminho === c
+  || (c === 'progresso' && ['desempenho', 'historico'].includes(rota.caminho))
+  || (c === 'montar' && ['praticar', 'buscar', 'sessao', 'relatorio'].includes(rota.caminho))
+  || (c === 'provas' && rota.caminho === 'prova');
 
-  return (
-    <header className="topo">
-      <div className="topo-dentro">
-        <a className="marca" href="#/inicio"><b>NEBLI</b></a>
+function Barra({ lado, rota, usuario, onBusca, sincronia }) {
+  const nome = usuario?.nome;
+  const conta = usuario && (
+    <>
+      {usuario.papel === 'monitor' && usuario.modo === 'conta' && <a href="#/acompanhar" className="bt p">Acompanhar alunos</a>}
+      <a href="#/ajustes" className="pilula" title={usuario.modo === 'conta' ? usuario.email : 'perfil neste navegador'}>
+        {sincronia === 'salvando' ? '… ' : sincronia === 'erro' ? '! ' : ''}{nome}
+      </a>
+    </>
+  );
+
+  if (lado) {
+    return (
+      <aside className="lateral">
+        <a className="marca" href="#/inicio"><b>NEBLI</b><span className="marca-uc">UC03</span></a>
+        {usuario && <button className="busca-lado" onClick={onBusca} title="Buscar (⌘K)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>Buscar<kbd>⌘K</kbd></button>}
         {usuario && (
-          <nav className="nav">
-            {itens.map(([c, nome]) => (
-              <a key={c} href={'#/' + c}
-                 className={rota.caminho === c || (c === 'progresso' && ['desempenho', 'historico'].includes(rota.caminho)) ? 'ativo' : ''}>
-                {nome}
+          <nav className="nav-lado">
+            {ITENS.map(([c, texto, d]) => (
+              <a key={c} href={'#/' + c} className={ativa(rota, c) ? 'ativo' : ''}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+                {texto}
               </a>
             ))}
           </nav>
         )}
-        <div className="topo-fim">
-          <BotaoTema />
-          {usuario && (
-            <>
-              <button className="bt fantasma p" onClick={onBusca} title="Buscar (⌘K)">Buscar</button>
-              {st?.paraHoje > 0 && (
-                <a href="#/revisar" className="nota ambar">{st.paraHoje} para revisar</a>
-              )}
-              {usuario.papel === 'monitor' && usuario.modo === 'conta' && <a href="#/acompanhar" className="bt p">Acompanhar alunos</a>}
-              <a href="#/ajustes" className="pilula" title={usuario.modo === 'conta' ? usuario.email : 'perfil neste navegador'}>
-                {sincronia === 'salvando' ? '… ' : sincronia === 'erro' ? '! ' : ''}{usuario.nome}
-              </a>
-            </>
-          )}
-        </div>
+        <div className="lateral-fim"><BotaoTema />{conta}</div>
+      </aside>
+    );
+  }
+
+  return (
+    <header className="topo">
+      <div className="topo-dentro">
+        <a className="marca" href="#/inicio"><b>NEBLI</b><span className="marca-uc">UC03</span></a>
+        {usuario && (
+          <nav className="nav">
+            {ITENS.map(([c, texto]) => <a key={c} href={'#/' + c} className={ativa(rota, c) ? 'ativo' : ''}>{texto}</a>)}
+          </nav>
+        )}
+        <div className="topo-fim"><button className="bt fantasma p" onClick={onBusca} title="Buscar (⌘K)">Buscar</button><BotaoTema />{conta}</div>
       </div>
     </header>
   );

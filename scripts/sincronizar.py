@@ -42,20 +42,30 @@ def pecas_do_antigo(q):
         out = [{'pontos': 100, 'cheio': q.get('resumo', '') or 'Resposta completa.', 'meio': '', 'tema': 'resposta', 'volta': 'tab'}]
     return out
 
+def livres(figuras):
+    """Só o que pode ir a um site aberto; figura de terceiros fica marcada 'restrita' no banco."""
+    return [f for f in figuras if not f.get('restrita')]
+
+
 def converte_questao(q):
     if 'itens' in q:
         return {
             'id': q['id'],
             'caso': q.get('caso', ''),
             'resumo': q.get('resumo', ''),
-            'figuras': q.get('figuras', []),
+            # padrão 4: o caso é real e vem de relato publicado, e o site mostra isso com o link
+            'condicao': q.get('condicao', ''),
+            'caso_fonte': q.get('caso_fonte') or {},
+            'exames': q.get('exames') or [],
+            'figuras': livres(q.get('figuras', [])),
             'itens': [{
-                'figuras': i.get('figuras', []),
-                'figurasResposta': i.get('figuras_resposta', []),
+                'figuras': livres(i.get('figuras', [])),
+                'figurasResposta': livres(i.get('figuras_resposta', [])),
                 'letra': i.get('letra', ''),
                 'pergunta': i.get('pergunta', ''),
                 'comentario': i.get('comentario', ''), 'modelo': i.get('resposta_modelo', ''),
                 'par': i.get('par', ''),
+                'priming': i.get('priming') or [],
                 'pecas': [{
                     'pontos': p.get('pontos', 0), 'cheio': p.get('cheio', ''),
                     'meio': p.get('meio', ''), 'tema': p.get('tema', ''),
@@ -64,8 +74,7 @@ def converte_questao(q):
             } for i in q['itens']],
             'bonus': [{'convite': b.get('convite', ''), 'cheio': b.get('cheio', ''), 'tema': b.get('tema', '')}
                       for b in q.get('bonus', [])],
-            'checagem': [{'afirmacao': c.get('afirmacao', ''), 'fonte': c.get('fonte', ''), 'local': c.get('local', '')}
-                         for c in q.get('checagem', [])],
+
         }
     # formato antigo: uma pergunta direta
     com = q.get('resposta_modelo') or q.get('resposta') or ''
@@ -81,8 +90,7 @@ def converte_questao(q):
             'pecas': pecas_do_antigo(q),
         }],
         'bonus': [],
-        'checagem': [{'afirmacao': c.get('afirmacao', ''), 'fonte': c.get('url', c.get('fonte', '')), 'local': c.get('local', '')}
-                     for c in (q.get('checagem') or [])],
+
     }
 
 DISC_PROVA = {'PT': 'Patologia', 'IM': 'Imunologia', 'MB': 'Microbiologia', 'RD': 'Radiologia',
@@ -247,6 +255,8 @@ def ligar_provas_ao_banco(provas, aulas, por_questao=3):
         norma = math.sqrt(sum(v * v for v in vetor.values())) or 1
         notas = []
         for it in itens:
+            if it['aula'] != q.get('aula'):  # só a mesma aula, classificada uma a uma; palavra parecida engana
+                continue
             comum = set(vetor) & set(it['vetor'])
             if len(comum) < 3:
                 continue
@@ -270,6 +280,10 @@ def ligar_provas_ao_banco(provas, aulas, por_questao=3):
         for q in a['questoes']:
             for i in q['itens']:
                 achadas = sorted(caiu.get('%s::%s::%s' % (a['chave'], q['id'], i.get('letra') or 0), []), key=lambda x: -x[0])
+                # a questão real que serviu de modelo vem primeiro, se for da mesma aula
+                modelo = next((p for p in provas if p['id'] == i.get('par') and p.get('aula') == a['chave']), None)
+                if modelo:
+                    achadas = [(1, modelo)] + [x for x in achadas if x[1]['id'] != modelo['id']]
                 i['provas'] = [{'id': p['id'], 'ano': p['ano'], 'prova': p['prova'], 'numero': p['numero'],
                                 'texto': p['enunciadoTexto'][:170]} for _, p in achadas[:3]]
     print('%d de %d questões de prova ligadas ao banco' % (ligadas, len(provas)))
@@ -283,9 +297,6 @@ def main():
     # Uma leitura sugerida por aula, escolhida e conferida à parte (estudo/leituras-uc03.json).
     lt = os.path.join(RAIZ, 'estudo', 'leituras-uc03.json')
     leituras = json.load(open(lt, encoding='utf-8'))['leituras'] if os.path.exists(lt) else {}
-    # Onde a aula fica no deck, só para a pessoa se localizar.
-    dk = os.path.join(RAIZ, 'estudo', 'deck-aulas.json')
-    no_deck = json.load(open(dk, encoding='utf-8'))['aulas'] if os.path.exists(dk) else {}
     aulas = []
     for f in arquivos:
         d = json.load(open(f, encoding='utf-8'))
@@ -303,7 +314,6 @@ def main():
             'sintese': d.get('sintese_aula', ''),
             'recorte': d.get('recorte', ''),
             'tag': d.get('tag_aula', ''),
-            'deck': no_deck.get(chave, ''),
             'padrao': d.get('padrao', 1),
             'artigos': [leituras[chave]] if chave in leituras else
                        [a for a in d.get('artigos', []) if a.get('visao_geral')] or d.get('artigos', [])[:1],
@@ -338,6 +348,20 @@ def main():
     json.dump({'geradoEm': datetime.date.today().isoformat(), 'questoes': provas, 'casos': casos_prova},
               open(SAIDA_PROVAS, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     os.makedirs(os.path.dirname(SAIDA), exist_ok=True)
+    # As respostas comentadas pesam metade do arquivo e só fazem falta na hora de corrigir:
+    # saem para respostas.json, que o site busca em segundo plano logo depois de abrir.
+    respostas = {}
+    for a_ in aulas:
+        for q in a_['questoes']:
+            for idx, i in enumerate(q['itens']):
+                chave = f"{a_['chave']}::{q['id']}::{i.get('letra') or idx}"
+                if i.get('comentario') or i.get('modelo'):
+                    respostas[chave] = {'c': i.get('comentario', ''), 'm': i.get('modelo', '')}
+                i['comentario'] = ''
+                i['modelo'] = ''
+    json.dump({'geradoEm': datetime.date.today().isoformat(), 'respostas': respostas},
+              open(os.path.join(os.path.dirname(SAIDA), 'respostas.json'), 'w', encoding='utf-8'),
+              ensure_ascii=False, separators=(',', ':'))
     json.dump(banco, open(SAIDA, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     nq = sum(len(a['questoes']) for a in aulas)
     ni = sum(len(q['itens']) for a in aulas for q in a['questoes'])
